@@ -1,0 +1,387 @@
+/* ================================================================
+   designer.css — Designer Mode only. Does not affect Basic Mode.
+   ================================================================ */
+
+/* CRITICAL: prevent display:flex/grid from overriding the [hidden] attribute.
+   Without this, every menu and the arrange panel are permanently visible. */
+[hidden] { display: none !important; }
+
+/* ---------- top toolbar ---------- */
+.dz-topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 16px;
+  border-bottom: 1px solid #ddd;
+  background: #f8f8f8;
+}
+.dz-topbar2 {
+  border-bottom: 1px solid #ccc;
+  padding: 4px 16px;
+  background: #f4f4f4;
+  font-size: 13px;
+  gap: 10px;
+}
+.dz-topbar2 select { min-width: 170px; font: inherit; font-size: 13px; padding: 3px 6px; border: 1px solid #bbb; border-radius: 0; background: #fff; }
+
+/* Save button with confirmation flash */
+#dzSave.dz-saved {
+  background: #000;
+  color: #fff;
+  border-color: #000;
+}
+.dz-topbar input[type="text"] {
+  font: inherit;
+  font-size: 14px;
+  font-weight: bold;
+  border: 1px solid #bbb;
+  background: #fff;
+  min-width: 180px;
+  padding: 4px 8px;
+  color: #000;
+}
+.dz-topbar input[type="text"]:focus { outline: 2px solid #000; border-color: #000; }
+.dz-dirty { font-size: 12px; color: #888; }
+.dz-sep { width: 1px; height: 20px; background: #ccc; }
+
+/* ---------- three-column layout ---------- */
+.dz-layout {
+  display: grid;
+  grid-template-columns: 190px 1fr 220px;
+  gap: 0;
+  min-height: 0;
+  flex: 1;
+}
+@media (max-width: 1000px) {
+  .dz-layout { grid-template-columns: 160px 1fr; }
+  .dz-right { display: none; }
+}
+@media (max-width: 700px) {
+  .dz-layout { grid-template-columns: 1fr; }
+  .dz-left { display: none; }
+}
+
+/* ---------- left panel ---------- */
+.dz-left {
+  padding: 12px 10px;
+  border-right: 1px solid #ddd;
+  overflow-y: auto;
+}
+.dz-left h3 { margin: 0 0 10px; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: #555; }
+.dz-addgrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.dz-addgrid button { padding: 7px 4px; font-size: 13px; }
+.dz-menu {
+  background: #f4f4f4;
+  border: 1px solid #bbb;
+  border-top: 2px solid #888;
+  margin-bottom: 10px;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.dz-menu button { font-size: 12px; padding: 5px 8px; text-align: left; }
+.dz-symbols { flex-direction: row; flex-wrap: wrap; justify-content: flex-start; gap: 4px; padding: 8px; }
+.dz-symbols button { padding: 4px; border: 1px solid #ccc; }
+.dz-symbols canvas { display: block; }
+
+details { margin-top: 12px; }
+details > summary {
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: bold;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  color: #555;
+  user-select: none;
+  padding: 4px 0;
+  border-top: 1px solid #ddd;
+}
+.dz-box { padding: 8px 0 4px; }
+.dz-note { font-size: 12px; color: #555; margin: 4px 0; line-height: 1.4; }
+
+.dz-logos { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.dz-logo-item { position: relative; }
+.dz-logo-item img { display: block; width: 56px; height: 40px; object-fit: contain; border: 1px solid #ccc; cursor: pointer; background: #fff; }
+.dz-logo-item img:hover { border-color: #000; }
+.dz-logo-item > button {
+  position: absolute; top: -6px; right: -6px; width: 16px; height: 16px;
+  padding: 0; border: 1px solid #aaa; border-radius: 50%;
+  font-size: 9px; line-height: 16px; text-align: center; background: #fff;
+}
+.dz-designs   { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }
+.dz-templates { display: flex; flex-direction: column; gap: 5px; margin-top: 6px; }
+.dz-templates button { font-size: 12px; padding: 6px 10px; text-align: left; }
+.dz-design-item { border: 1px solid #ddd; padding: 6px; }
+.dz-design-info { margin-bottom: 5px; }
+.dz-design-info span { display: block; font-weight: bold; font-size: 13px; }
+.dz-design-info small { font-size: 11px; color: #777; }
+.dz-design-actions { display: flex; gap: 5px; flex-wrap: wrap; }
+.dz-design-actions button { font-size: 12px; padding: 3px 8px; }
+
+/* ---------- centre stage ---------- */
+.dz-center {
+  padding: 16px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  background: #f0f0f0;
+}
+.dz-hint { font-size: 12px; color: #555; margin: 0; }
+
+/* Portrait stage: same height as landscape max (274px wide × 457px tall ≈ 760px wide × 456px tall landscape).
+   The .portrait class is toggled by canvas-view.js when orientation changes. */
+.dz-stage.portrait {
+  aspect-ratio: 3 / 5;
+  width: auto !important;
+  max-width: 274px !important;
+}
+
+/* Empty-canvas hint — shown when no objects are on the label */
+.dz-empty-hint {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  pointer-events: none;
+  color: #aaa;
+  font-size: 13px;
+  text-align: center;
+  padding: 16px;
+}
+.dz-empty-hint strong {
+  display: block;
+  font-size: 15px;
+  color: #bbb;
+  font-weight: normal;
+}
+
+/* The stage: the visible label box. Default aspect-ratio 5:3 (landscape).
+   Portrait mode (30×50 mm) uses 3:5 set via inline style from rebuildOverlay(). */
+.dz-stage {
+  position: relative;
+  width: 100%;
+  max-width: 760px;
+  aspect-ratio: 5 / 3;
+  border: 1px solid #aaa;
+  background: #fff;
+  box-shadow: 0 2px 8px rgba(0,0,0,.18);
+  cursor: default;
+  user-select: none;
+}
+.dz-stage.dz-dragover { outline: 3px dashed #000; }
+.dz-stage canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+
+/* The invisible hit / overlay div sits exactly on top of the canvas */
+.dz-overlay {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+/* Dead zones (1 mm either side that the print head cannot reach) */
+.dz-dead {
+  position: absolute;
+  background: rgba(0, 0, 0, .07);
+  pointer-events: none;
+}
+
+/* Margin guide — dashed rectangle showing the PRINTABLE area */
+.dz-margin {
+  position: absolute;
+  border: 1px dashed rgba(0, 0, 0, .25);
+  pointer-events: none;
+}
+
+/* Guide lines during drag */
+.dz-guides { position: absolute; inset: 0; pointer-events: none; }
+.dz-guide { position: absolute; background: #0057ff; opacity: .7; }
+.dz-guide.v { top: 0; bottom: 0; width: 1px; }
+.dz-guide.h { left: 0; right: 0; height: 1px; }
+.dz-gap { position: absolute; border: 1px dashed #0057ff; opacity: .6; }
+.dz-gap.gh { border-width: 0 0 1px 0; }
+.dz-gap.gv { border-width: 0 0 0 1px; }
+
+/* Selection highlight + resize handles */
+.dz-sel {
+  position: absolute;
+  outline: 1.5px solid #0057ff;
+  pointer-events: none;
+}
+.dz-handle {
+  position: absolute;
+  width: 8px; height: 8px;
+  background: #fff;
+  border: 1.5px solid #0057ff;
+  pointer-events: all;
+  cursor: pointer;
+  transform: translate(-50%, -50%);
+}
+.dz-handle[data-handle="nw"] { left: 0%;  top: 0%;  cursor: nw-resize; }
+.dz-handle[data-handle="n"]  { left: 50%; top: 0%;  cursor: n-resize; }
+.dz-handle[data-handle="ne"] { left: 100%;top: 0%;  cursor: ne-resize; }
+.dz-handle[data-handle="e"]  { left: 100%;top: 50%; cursor: e-resize; }
+.dz-handle[data-handle="se"] { left: 100%;top: 100%;cursor: se-resize; }
+.dz-handle[data-handle="s"]  { left: 50%; top: 100%;cursor: s-resize; }
+.dz-handle[data-handle="sw"] { left: 0%;  top: 100%;cursor: sw-resize; }
+.dz-handle[data-handle="w"]  { left: 0%;  top: 50%; cursor: w-resize; }
+
+/* Rotation handle — circular, above the selection box */
+.dz-rotate-handle {
+  position: absolute;
+  width: 12px; height: 12px;
+  background: #fff;
+  border: 1.5px solid #0057ff;
+  border-radius: 50%;
+  pointer-events: all;
+  cursor: crosshair;
+  left: 50%;
+  top: -28px;
+  transform: translate(-50%, 0);
+}
+/* Stem connecting rotation handle to the top of the selection box */
+.dz-rotate-handle::after {
+  content: "";
+  position: absolute;
+  left: 50%; top: 100%;
+  width: 1px; height: 16px;
+  background: #0057ff;
+  transform: translateX(-50%);
+}
+
+/* Rotation field row in the properties panel */
+.dz-rot-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  margin-top: 2px;
+}
+.dz-rot-btn {
+  font-size: 11px;
+  padding: 3px 7px;
+  border: 1px solid #aaa;
+  background: #fff;
+  color: #000;
+  cursor: pointer;
+  border-radius: 0;
+}
+.dz-rot-btn:hover { background: #eee; }
+
+/* ---------- right panel ---------- */
+.dz-right {
+  padding: 12px 10px;
+  border-left: 1px solid #ddd;
+  overflow-y: auto;
+  background: #fff;
+}
+.dz-right h3 { margin: 0 0 10px; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: #555; }
+.dz-right h3 + h3 { margin-top: 20px; }
+.dz-field { margin-bottom: 10px; }
+.dz-field textarea, .dz-field input[type="text"] {
+  width: 100%;
+  padding: 5px;
+  font: inherit;
+  font-size: 13px;
+  border: 1px solid #aaa;
+  border-radius: 0;
+  background: #fff;
+  color: #000;
+  resize: vertical;
+}
+.dz-field input[type="number"] { width: 68px; padding: 4px 6px; font: inherit; font-size: 13px; border: 1px solid #aaa; background: #fff; color: #000; border-radius: 0; }
+.dz-field select { width: 100%; padding: 4px 5px; font: inherit; font-size: 13px; border: 1px solid #aaa; background: #fff; color: #000; border-radius: 0; }
+.dz-field label { display: block; font-size: 12px; margin-bottom: 3px; color: #333; }
+.dz-field label.check { display: inline-flex; align-items: center; gap: 5px; }
+.dz-label { display: block; font-size: 12px; margin-bottom: 3px; color: #333; }
+.dz-field input[type="range"] { width: 100%; accent-color: #000; }
+.dz-rangeval { font-size: 11px; color: #666; display: block; text-align: right; margin-top: 1px; }
+.dz-field button { font-size: 12px; padding: 4px 10px; }
+.dz-field .segmented button { font-size: 12px; padding: 4px 10px; }
+.dz-arrange {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid #eee;
+}
+.dz-arrange button { font-size: 12px; padding: 5px 4px; }
+.dz-arrange button[data-arrange="delete"] { background: #000; color: #fff; }
+.dz-arrange button[data-arrange="delete"]:hover { background: #333; }
+.dz-layers { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 3px; }
+.dz-layers button {
+  display: block; width: 100%; text-align: left;
+  padding: 5px 8px; font-size: 12px;
+  border: 1px solid #ddd; background: #fafafa; cursor: pointer;
+}
+.dz-layers button[aria-pressed="true"] { background: #000; color: #fff; border-color: #000; }
+.dz-layers li p { margin: 4px 0; }
+
+/* ---------- print bar ---------- */
+.dz-printbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.dz-printbar input[type="number"] { width: 56px; padding: 5px; font: inherit; border: 1px solid #000; background: #fff; color: #000; border-radius: 0; }
+.dz-printbar select { width: 54px; padding: 5px; font: inherit; border: 1px solid #000; background: #fff; color: #000; border-radius: 0; }
+.dz-printbar label { font-weight: bold; }
+.dz-sep { width: 1px; height: 24px; background: #aaa; }
+.dz-message { margin: 0; min-height: 1.4em; font-size: 14px; }
+.dz-message.error { font-weight: bold; border-left: 4px solid #000; padding-left: 10px; }
+
+
+/* ---------- icon picker ---------- */
+.dz-icon-overlay {
+  position: fixed; inset: 0; z-index: 1000;
+  background: rgba(0,0,0,.45);
+  display: flex; align-items: center; justify-content: center;
+}
+.dz-icon-box {
+  background: #fff; border: 1px solid #000;
+  width: min(720px, 94vw); height: min(620px, 86vh);
+  display: flex; flex-direction: column;
+}
+.dz-icon-header {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 10px 14px; font-weight: bold; border-bottom: 1px solid #ccc;
+}
+.dz-icon-close { border: none; background: none; font-size: 18px; padding: 2px 8px; }
+.dz-icon-search {
+  margin: 10px 14px; padding: 8px 10px; font: inherit; font-size: 15px;
+  border: 1px solid #000; border-radius: 0;
+}
+.dz-icon-grid {
+  flex: 1; overflow-y: auto; padding: 0 14px 14px;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px;
+  align-content: start;
+}
+.dz-icon-cat {
+  grid-column: 1 / -1; margin-top: 12px; padding-bottom: 4px;
+  font-size: 12px; font-weight: bold; text-transform: uppercase; letter-spacing: .06em;
+  color: #555; border-bottom: 1px solid #ddd;
+}
+.dz-icon-cell {
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  padding: 8px 2px; border: 1px solid #ddd; background: #fff; cursor: pointer;
+}
+.dz-icon-cell:hover { border-color: #000; background: #f4f4f4; }
+.dz-icon-cell span { font-size: 10px; color: #444; text-align: center; line-height: 1.15; word-break: break-word; }

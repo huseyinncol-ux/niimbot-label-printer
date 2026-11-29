@@ -1,0 +1,89 @@
+# Label Printer for NIIMBOT B1
+
+Design and print labels on a **NIIMBOT B1** from your browser, over Bluetooth. No app, no account, no install.
+
+I built this after watching a friend try to print jam-jar labels with the official phone app. This is the tool I wished she had.
+
+**Use it online:** `https://huseyinncol-ux.github.io/niimbot-label-printer/`  
+Needs **Google Chrome** (Mac, Windows, Linux, ChromeOS, Android). Safari and iPhone do not support Web Bluetooth.
+
+---
+
+## Two modes
+
+**Basic** — type text, pick size, bold, alignment, copies, print. Fastest way to a label.
+
+**Designer** — drag-and-drop editor for 50 × 30 mm labels (landscape or portrait):
+
+- Text with 8 fonts, rotation, wrapping
+- QR codes and barcodes (Code 128, EAN-13, EAN-8, Code 39, UPC-A)
+- 200+ icons with search, plus 11 simple symbols
+- Images and logos converted to black and white (threshold, Floyd–Steinberg, Atkinson, ordered dots)
+- Borders (solid, dashed, dotted, rounded) and divider lines
+- Snap guides, undo/redo, layers
+- Batch printing with a counter `{n}` and dates `{date:YYYY-MM-DD}`
+- Templates, saved designs, logo library, export as PNG / PDF
+
+Everything is stored in your own browser. Nothing is uploaded anywhere.
+
+---
+
+## Run it on your own computer
+
+Chrome only allows Bluetooth from `localhost` or HTTPS, so a tiny local server is needed.
+
+**Mac:** unzip, double-click `start.command` (first time: right-click → Open). Chrome opens at `http://localhost:8080/`.
+
+**Or in Terminal:**
+```
+cd path/to/this/folder
+python3 -m http.server 8080
+```
+then open `http://localhost:8080/`.
+
+## Printing for the first time
+
+1. Switch the B1 on, load 50 × 30 mm labels.
+2. Close the NIIMBOT app on your phone (the printer accepts only one Bluetooth connection).
+3. Click **Connect printer**, choose the device starting with `B1`.
+4. In Basic mode click **Print test label** and check the ruler marks are 10 mm apart.
+
+## Troubleshooting
+
+| Problem | What to do |
+|---|---|
+| "Connect printer" is greyed out | Use Chrome, and open the page via `https://` or `http://localhost`. |
+| Printer not in the list | Switch it off and on, close the phone app, enable Mac Bluetooth. |
+| "Chrome was not allowed to use Bluetooth" | System Settings → Privacy & Security → Bluetooth → allow Chrome. |
+| Icons list empty | The page must be served over http(s); opening `index.html` directly (file://) blocks loading `vendor/icons.json`. |
+| Saved designs vanished | Storage belongs to the address you used. Keep using the same address. |
+
+## Known limits
+
+- B1 only (203 dpi, 50 × 30 mm labels). Other NIIMBOT models are untested.
+- Fonts other than the system font load from Google Fonts and need internet the first time.
+- PDF import is not built yet.
+
+## Project layout
+
+```
+index.html, style.css, designer.css   page and styles
+shell.js     printer bar, mode switch, shared print routine
+basic.js     Basic mode
+label.js, printer.js   Basic rendering and B1 settings
+designer/    Designer mode modules (editor, renderer, QR, barcode, icons, ...)
+vendor/      third-party libraries (unmodified) and licences
+```
+
+## Credits
+
+- Bluetooth protocol: [niimbot-web-bluetooth](https://github.com/iscarelli/niimbot-web-bluetooth) (MIT)
+- QR codes: [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) (MIT)
+- Barcodes: [JsBarcode](https://github.com/lindell/JsBarcode) (MIT)
+- Icons: [Lucide](https://lucide.dev) (ISC)
+
+Not affiliated with NIIMBOT. "NIIMBOT" is a trademark of its owner.
+
+## Licence
+
+MIT, see `LICENSE`.

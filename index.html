@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Label Printer – NIIMBOT B1</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="designer.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@400;700&family=Oswald:wght@400;700&family=Playfair+Display:wght@400;700&family=Roboto+Condensed:wght@400;700&family=Roboto+Mono:wght@400;700&family=Roboto:wght@400;700&family=Courier+Prime:wght@400;700&display=swap" rel="stylesheet">
+</head>
+<body>
+  <header>
+    <h1>Label Printer</h1>
+    <div class="segmented mode-tabs" role="group" aria-label="Mode">
+      <button type="button" data-mode="basic" aria-pressed="true">Basic</button>
+      <button type="button" data-mode="designer" aria-pressed="false">Designer</button>
+    </div>
+    <div class="printer-bar">
+      <span id="printerStatus">Printer: not connected</span>
+      <button id="btnConnect" type="button">Connect printer</button>
+      <button id="btnDisconnect" type="button" disabled>Disconnect</button>
+    </div>
+  </header>
+
+  <!-- ===================== BASIC MODE ===================== -->
+  <div id="modeBasic">
+    <main>
+      <section class="controls" aria-label="Label settings">
+        <label for="text">Text</label>
+        <textarea id="text" rows="6" spellcheck="false">Label text</textarea>
+
+        <div class="row">
+          <label for="size">Font size</label>
+          <input id="size" type="number" min="5" max="120" step="1" value="16"> pt
+          <label class="check"><input id="bold" type="checkbox"> Bold</label>
+        </div>
+
+        <div class="row">
+          <span class="label-text">Alignment</span>
+          <div class="segmented" role="group" aria-label="Alignment">
+            <button type="button" data-align="left" aria-pressed="false">Left</button>
+            <button type="button" data-align="center" aria-pressed="true">Center</button>
+            <button type="button" data-align="right" aria-pressed="false">Right</button>
+          </div>
+        </div>
+
+        <div class="row">
+          <label for="copies">Copies</label>
+          <input id="copies" type="number" min="1" max="99" step="1" value="1">
+          <label for="density">Darkness</label>
+          <select id="density">
+            <option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option>
+          </select>
+        </div>
+
+        <div class="row buttons">
+          <button id="btnPrint" type="button" class="primary" disabled>Print</button>
+          <button id="btnTest" type="button" disabled>Print test label</button>
+        </div>
+
+        <p id="message" role="status" aria-live="polite"></p>
+      </section>
+
+      <section class="preview" aria-label="Preview">
+        <h2>Preview &ndash; 50 &times; 30 mm</h2>
+        <div class="frame">
+          <canvas id="preview" width="384" height="240"></canvas>
+          <div id="guide"></div>
+        </div>
+        <p id="warning" role="alert"></p>
+        <p class="hint">The preview is the exact black-and-white image that is sent to the printer. The dashed line is the print margin and is not printed.</p>
+      </section>
+    </main>
+  </div>
+
+  <!-- ===================== DESIGNER MODE ===================== -->
+  <div id="modeDesigner" hidden>
+    <div class="dz-topbar">
+      <input id="dzName" type="text" value="Untitled label" aria-label="Design name" maxlength="60">
+      <span id="dzDirty" class="dz-dirty" aria-live="polite"></span>
+      <button id="dzSave" type="button">Save</button>
+      <button id="dzNew" type="button">New</button>
+      <span class="dz-sep"></span>
+      <div class="segmented" role="group" aria-label="Label orientation">
+        <button type="button" data-orientation="landscape" aria-pressed="true" title="Landscape (50 × 30 mm)">&#9645; Landscape</button>
+        <button type="button" data-orientation="portrait"  aria-pressed="false" title="Portrait (30 × 50 mm)">&#9644; Portrait</button>
+      </div>
+      <span class="dz-sep"></span>
+      <button id="dzUndo" type="button" disabled>Undo</button>
+      <button id="dzRedo" type="button" disabled>Redo</button>
+      <label class="check"><input id="dzSnap" type="checkbox" checked> Snap</label>
+    </div>
+    <div class="dz-topbar dz-topbar2">
+      <button id="dzBatchPrint" type="button" title="Print multiple labels with an auto-incrementing counter {n}">Batch print…</button>
+      <label for="dzDateSelect" style="font-weight:bold;font-size:13px;">Insert date:</label>
+      <select id="dzDateSelect">
+        <option value="">— choose format —</option>
+        <option value="YYYY-MM-DD">YYYY-MM-DD</option>
+        <option value="DD-MM-YYYY">DD-MM-YYYY</option>
+        <option value="MM/DD/YYYY">MM/DD/YYYY</option>
+        <option value="DD/MM/YYYY">DD/MM/YYYY</option>
+        <option value="YYYY">Year only</option>
+        <option value="DD MMM YYYY">DD MMM YYYY</option>
+      </select>
+    </div>
+
+    <div class="dz-layout">
+      <!-- left: add things -->
+      <aside class="dz-left" aria-label="Tools">
+        <h3>Add to label</h3>
+        <div class="dz-addgrid">
+          <button id="dzAddText" type="button">Text</button>
+          <button id="dzAddImage" type="button">Image…</button>
+          <button id="dzAddQR" type="button">QR code</button>
+          <button id="dzAddBarcode" type="button">Barcode</button>
+          <button type="button" data-toggle="dzMenuBorder">Border</button>
+          <button type="button" data-toggle="dzMenuDivider">Divider</button>
+          <button type="button" data-toggle="dzMenuSymbol">Symbol</button>
+          <button id="dzAddIcon" type="button">Icon…</button>
+        </div>
+        <div id="dzMenuBorder" class="dz-menu" hidden>
+          <button type="button" data-border="thin">Thin solid</button>
+          <button type="button" data-border="thick">Thick solid</button>
+          <button type="button" data-border="dashed">Dashed</button>
+          <button type="button" data-border="dotted">Dotted</button>
+          <button type="button" data-border="rounded">Rounded</button>
+        </div>
+        <div id="dzMenuDivider" class="dz-menu" hidden>
+          <button type="button" data-divider="h">Horizontal line</button>
+          <button type="button" data-divider="v">Vertical line</button>
+        </div>
+        <div id="dzMenuSymbol" class="dz-menu dz-symbols" hidden></div>
+        <input id="dzFileImage" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml" hidden>
+
+        <details id="dzLogosBox">
+          <summary>Logos</summary>
+          <div class="dz-box">
+            <button id="dzUploadLogo" type="button">Upload logo…</button>
+            <input id="dzFileLogo" type="file" accept="image/png,image/jpeg,image/svg+xml" hidden>
+            <p class="dz-note">PNG, JPG or SVG. Logos are saved in this browser. Click a logo to add it to the label.</p>
+            <div id="dzLogoList" class="dz-logos"></div>
+          </div>
+        </details>
+
+        <details id="dzTemplatesBox">
+          <summary>Templates</summary>
+          <div class="dz-box">
+            <p class="dz-note">Start from a ready-made layout. Unsaved changes will be lost.</p>
+            <div id="dzTemplateList" class="dz-templates"></div>
+          </div>
+        </details>
+
+        <details id="dzDesignsBox">
+          <summary>My designs</summary>
+          <div class="dz-box">
+            <div id="dzDesignList" class="dz-designs"></div>
+          </div>
+        </details>
+      </aside>
+
+      <!-- centre: the label canvas -->
+      <section class="dz-center" aria-label="Label canvas">
+        <div id="dzStage" class="dz-stage">
+          <canvas id="dzCanvas" width="400" height="240"></canvas>
+          <div id="dzOverlay" class="dz-overlay"></div>
+          <div id="dzEmptyHint" class="dz-empty-hint">
+            <strong>Your label is empty</strong>
+            Click <b>Text</b>, <b>QR code</b>, <b>Border</b> or <b>Image…</b> on the left to add something.<br>
+            Drop an image file here to add it directly.
+          </div>
+        </div>
+        <p id="dzHint" class="dz-hint"><span id="dzSizeText">50 &times; 30 mm</span> label. Drag objects to move them, drag the squares to resize. Drop an image file onto the label to add it. Shaded edges (1 mm) cannot be printed.</p>
+
+        <div class="dz-printbar">
+          <label for="dzCopies">Copies</label>
+          <input id="dzCopies" type="number" min="1" max="99" step="1" value="1">
+          <label for="dzDensity">Darkness</label>
+          <select id="dzDensity">
+            <option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option>
+          </select>
+          <button id="dzPrint" type="button" class="primary" disabled>Print</button>
+          <span class="dz-sep"></span>
+          <button id="dzExportPng" type="button">Export PNG</button>
+          <button id="dzExportPdf" type="button">Export PDF</button>
+        </div>
+        <p id="dzMessage" class="dz-message" role="status" aria-live="polite"></p>
+      </section>
+
+      <!-- right: properties -->
+      <aside class="dz-right" aria-label="Properties">
+        <h3>Selected object</h3>
+        <div id="dzProps">
+          <p class="dz-note">Nothing selected.</p>
+          <p class="dz-note"><b>To get started:</b><br>
+          1. Click <b>Text</b> on the left to add a text box.<br>
+          2. Click the text on the label to select it.<br>
+          3. Edit its content and size here.</p>
+        </div>
+        <div id="dzArrange" class="dz-arrange" hidden>
+          <button type="button" data-arrange="front">To front</button>
+          <button type="button" data-arrange="forward">Forward</button>
+          <button type="button" data-arrange="backward">Backward</button>
+          <button type="button" data-arrange="back">To back</button>
+          <button type="button" data-arrange="centerH">Center &harr;</button>
+          <button type="button" data-arrange="centerV">Center &updownarrow;</button>
+          <button type="button" data-arrange="duplicate">Duplicate</button>
+          <button type="button" data-arrange="delete">Delete</button>
+        </div>
+        <h3>Layers</h3>
+        <ol id="dzLayers" class="dz-layers"></ol>
+      </aside>
+    </div>
+  </div>
+
+  <!-- shared printer driver and Basic Mode -->
+  <script src="vendor/niimbot.js"></script>
+  <script src="label.js"></script>
+  <script src="printer.js"></script>
+  <script src="shell.js"></script>
+  <script src="basic.js"></script>
+
+  <!-- Designer Mode (separate modules; Basic Mode does not use any of them) -->
+  <script src="vendor/qrcode.js"></script>
+  <script src="vendor/qrcode_UTF8.js"></script>
+  <script src="vendor/jsbarcode.min.js"></script>
+  <script src="designer/geometry.js"></script>
+  <script src="designer/imageproc.js"></script>
+  <script src="designer/shapes.js"></script>
+  <script src="designer/qr.js"></script>
+  <script src="designer/barcode.js"></script>
+  <script src="designer/objects.js"></script>
+  <script src="designer/render.js"></script>
+  <script src="designer/resize.js"></script>
+  <script src="designer/snap.js"></script>
+  <script src="designer/importer.js"></script>
+  <script src="designer/store.js"></script>
+  <script src="designer/exporters.js"></script>
+  <script src="designer/editor.js"></script>
+  <script src="designer/canvas-view.js"></script>
+  <script src="designer/icons.js"></script>
+  <script src="designer/panels.js"></script>
+  <script src="designer/designer.js"></script>
+
+  <script src="boot.js"></script>
+</body>
+</html>

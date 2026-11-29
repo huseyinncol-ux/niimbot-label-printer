@@ -1,0 +1,461 @@
+/* designer.js — top-level coordinator for Designer Mode.
+ * Wires: toolbar buttons, the add-object buttons, file pickers, logo library,
+ * the saved-designs panel, the print/export bar, and Shell.
+ * Does not touch anything in Basic Mode.
+ */
+const Designer = (function () {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+
+  function say(text, isError) {
+    const el = $("dzMessage");
+    el.textContent = text || "";
+    el.className = "dz-message" + (isError ? " error" : "");
+  }
+
+  function clampInt(v, lo, hi, def) { const n = parseInt(v, 10); return Number.isNaN(n) ? def : Math.min(hi, Math.max(lo, n)); }
+
+  /* ---------- toggle menus (Border / Divider / Symbol) ---------- */
+  function wireToggles() {
+    document.querySelectorAll("[data-toggle]").forEach((btn) => {
+      const target = $(btn.dataset.toggle);
+      if (!target) return;
+      btn.addEventListener("click", () => {
+        const open = !target.hidden;
+        document.querySelectorAll(".dz-menu").forEach((m) => { m.hidden = true; });
+        target.hidden = open;
+      });
+    });
+    document.addEventListener("click", (e) => {
+      if (!e.target.closest(".dz-left")) document.querySelectorAll(".dz-menu").forEach((m) => { m.hidden = true; });
+    }, true);
+  }
+
+  /* ---------- symbol palette ---------- */
+  function buildSymbolMenu() {
+    const menu = $("dzMenuSymbol");
+    Shapes.LIST.forEach((s) => {
+      const btn = document.createElement("button");
+      btn.type = "button"; btn.title = s.label;
+      btn.dataset.shape = s.id;
+      const c = document.createElement("canvas"); c.width = 36; c.height = 36;
+      const ctx = c.getContext("2d");
+      Shapes.draw(ctx, { shape: s.id, x: 3, y: 3, w: 30, h: 30, filled: true, strokeWidth: 3 });
+      btn.appendChild(c);
+      btn.addEventListener("click", () => { document.querySelectorAll(".dz-menu").forEach((m) => { m.hidden = true; }); Editor.add(Objects.create("shape", { shape: s.id })); });
+      menu.appendChild(btn);
+    });
+  }
+
+  /* ---------- add objects ---------- */
+  function wireAddButtons() {
+    $("dzAddText").addEventListener("click", () => Editor.add(Objects.create("text")));
+    $("dzAddQR").addEventListener("click", () => {
+      const o = Editor.add(Objects.create("qr"));
+      setTimeout(() => { const t = document.querySelector("#dzProps textarea"); if (t) { t.focus(); t.select(); } }, 50);
+    });
+    $("dzAddIcon").addEventListener("click", () => {
+      Icons.openPicker((name, paths) => Editor.add(Objects.create("icon", { iconName: name, iconPaths: paths })));
+    });
+    $("dzAddBarcode").addEventListener("click", () => {
+      Editor.add(Objects.create("barcode"));
+      setTimeout(() => { const t = document.querySelector("#dzProps input[type=text]"); if (t) { t.focus(); t.select(); } }, 50);
+    });
+
+    document.querySelectorAll("[data-border]").forEach((btn) =>
+      btn.addEventListener("click", () => { document.querySelectorAll(".dz-menu").forEach((m) => { m.hidden = true; }); Editor.add(Objects.create("border", Objects.BORDER_PRESETS[btn.dataset.border])); }));
+    document.querySelectorAll("[data-divider]").forEach((btn) =>
+      btn.addEventListener("click", () => { document.querySelectorAll(".dz-menu").forEach((m) => { m.hidden = true; }); Editor.add(Objects.create("line", { orient: btn.dataset.divider })); }));
+
+    $("dzAddImage").addEventListener("click", () => $("dzFileImage").click());
+    $("dzFileImage").addEventListener("change", (e) => { const f = e.target.files[0]; if (f) importFile(f, "image"); e.target.value = ""; });
+    const stage = $("dzStage");
+    stage.addEventListener("dragover", (e) => { if (e.dataTransfer.types.includes("Files")) { e.preventDefault(); stage.classList.add("dz-dragover"); } });
+    stage.addEventListener("dragleave", () => stage.classList.remove("dz-dragover"));
+    stage.addEventListener("drop", (e) => {
+      e.preventDefault(); stage.classList.remove("dz-dragover");
+      const file = e.dataTransfer.files[0];
+      if (file) importFile(file, "image");
+    });
+  }
+
+  async function importFile(file, kind) {
+    say("Loading…");
+    try {
+      const imp = await Importer.fromFile(file);
+      Editor.addImage(imp, kind);
+      say("Image added.");
+    } catch (e) { say(e.message, true); }
+  }
+
+  /* ---------- logo library ---------- */
+  function renderLogoList() {
+    const list = $("dzLogoList"); if (!list) return; list.innerHTML = "";
+    Store.logos().forEach((l) => {
+      const item = document.createElement("div"); item.className = "dz-logo-item";
+      const img = document.createElement("img"); img.src = l.dataUrl; img.alt = l.name; img.title = l.name;
+      img.addEventListener("click", () => {
+        Importer.canvasFromDataUrl(l.dataUrl).then((c) => {
+          const imp = { canvas: c, dataUrl: l.dataUrl, name: l.name, width: c.width, height: c.height };
+          Editor.addImage(imp, "logo");
+        }).catch((e) => say(e.message, true));
+      });
+      const del = document.createElement("button"); del.type = "button"; del.textContent = "✕"; del.title = "Remove from library";
+      del.addEventListener("click", (e) => { e.stopPropagation(); Store.removeLogo(l.id); renderLogoList(); });
+      item.appendChild(img); item.appendChild(del); list.appendChild(item);
+    });
+    if (!list.children.length) { const p = document.createElement("p"); p.className = "dz-note"; p.textContent = "No logos saved yet."; list.appendChild(p); }
+  }
+
+  function wireLogoUpload() {
+    $("dzUploadLogo").addEventListener("click", () => $("dzFileLogo").click());
+    $("dzFileLogo").addEventListener("change", async (e) => {
+      const file = e.target.files[0]; if (!file) return; e.target.value = "";
+      say("Loading…");
+      try {
+        const imp = await Importer.fromFile(file);
+        const r = Store.addLogo({ name: imp.name, dataUrl: imp.dataUrl });
+        if (!r.ok) { say(r.error, true); return; }
+        renderLogoList();
+        Editor.addImage(imp, "logo");
+        say("Logo saved and added to label.");
+      } catch (e) { say(e.message, true); }
+    });
+  }
+
+  function saveToLibrary(o) {
+    if (!Editor.assets[o.assetId]) { say("Image not found in design.", true); return; }
+    const r = Store.addLogo({ name: o.name || "Logo", dataUrl: Editor.assets[o.assetId] });
+    if (r.ok) { renderLogoList(); say(r.duplicate ? "This image is already in the logo library." : "Image saved to logo library."); }
+    else say(r.error, true);
+  }
+
+  /* ---------- saved designs ---------- */
+  function renderDesignList() {
+    const list = $("dzDesignList"); if (!list) return; list.innerHTML = "";
+    const all = Store.designs();
+    if (!all.length) { const p = document.createElement("p"); p.className = "dz-note"; p.textContent = "No saved designs."; list.appendChild(p); return; }
+    all.forEach((d) => {
+      const item = document.createElement("div"); item.className = "dz-design-item";
+      const info = document.createElement("div"); info.className = "dz-design-info";
+      const name = document.createElement("span"); name.textContent = d.name;
+      const when = document.createElement("small"); when.textContent = new Date(d.updated).toLocaleString([], { dateStyle: "short", timeStyle: "short" });
+      info.appendChild(name); info.appendChild(when);
+      const actions = document.createElement("div"); actions.className = "dz-design-actions";
+      const open = document.createElement("button"); open.type = "button"; open.textContent = "Open";
+      open.addEventListener("click", () => { Editor.loadDoc(d); $("dzName").value = d.name; say("Design loaded."); renderDesignList(); });
+      const dup = document.createElement("button"); dup.type = "button"; dup.textContent = "Duplicate";
+      dup.addEventListener("click", () => { const r = Store.duplicateDesign(d.id); if (r.ok) renderDesignList(); else say(r.error, true); });
+      const del = document.createElement("button"); del.type = "button"; del.textContent = "Delete";
+      del.addEventListener("click", () => {
+        if (!confirm(`Delete "${d.name}"?`)) return;
+        const r = Store.removeDesign(d.id); if (r.ok) renderDesignList(); else say(r.error, true);
+      });
+      actions.appendChild(open); actions.appendChild(dup); actions.appendChild(del);
+      item.appendChild(info); item.appendChild(actions); list.appendChild(item);
+    });
+  }
+
+  /* ---------- toolbar (undo/redo/save/new/name) ---------- */
+  function updateHistory() {
+    $("dzUndo").disabled = !Editor.canUndo();
+    $("dzRedo").disabled = !Editor.canRedo();
+  }
+  function updateMeta() {
+    const name = Editor.state.designName, dirty = Editor.state.dirty;
+    $("dzName").value = name;
+    $("dzDirty").textContent = dirty ? "(unsaved)" : "";
+  }
+  function wireMeta() {
+    Editor.on("history", updateHistory);
+    Editor.on("meta", updateMeta);
+    $("dzUndo").addEventListener("click", () => Editor.undo());
+    $("dzRedo").addEventListener("click", () => Editor.redo());
+    $("dzName").addEventListener("input", () => Editor.setName($("dzName").value || "Untitled label"));
+    // Save button is wired in wireSaveConfirm() with visual confirmation.
+    $("dzNew").addEventListener("click", () => {
+      if (Editor.state.dirty && !confirm("Discard unsaved changes?")) return;
+      Editor.newDoc(); say("New label started.");
+    });
+  }
+
+  /* ---------- arrange panel ---------- */
+  function wireArrange() {
+    document.querySelectorAll("[data-arrange]").forEach((btn) => btn.addEventListener("click", () => {
+      const o = Editor.selected(); if (!o) return;
+      const how = btn.dataset.arrange;
+      if (how === "delete") { Editor.remove(o.id); return; }
+      if (how === "duplicate") { Editor.duplicate(o.id); return; }
+      if (how === "centerH") { Editor.center(o.id, "h"); return; }
+      if (how === "centerV") { Editor.center(o.id, "v"); return; }
+      Editor.reorder(o.id, how);
+    }));
+    document.addEventListener("keydown", (e) => {
+      if ($("modeDesigner").hidden) return;
+      const o = Editor.selected();
+      if (document.activeElement && document.activeElement.closest("#dzProps")) return;
+      if ((e.key === "Delete" || e.key === "Backspace") && o) { e.preventDefault(); Editor.remove(o.id); return; }
+      if ((e.key === "z" || e.key === "Z") && (e.metaKey || e.ctrlKey)) { e.preventDefault(); e.shiftKey ? Editor.redo() : Editor.undo(); }
+      if (o && ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)) {
+        e.preventDefault();
+        const d = e.shiftKey ? 8 : 1;
+        const { x, y } = Objects.box(o);
+        Editor.update(o.id, { x: x + (e.key === "ArrowLeft" ? -d : e.key === "ArrowRight" ? d : 0), y: y + (e.key === "ArrowUp" ? -d : e.key === "ArrowDown" ? d : 0) }, "now");
+      }
+    });
+  }
+
+  /* ---------- print + export bar ---------- */
+  function updatePrintButton() { $("dzPrint").disabled = !Shell.isConnected() || Shell.isBusy(); }
+  function wirePrintBar() {
+    Shell.onState(updatePrintButton);
+    Shell.setSink("designer", say);
+    $("dzPrint").addEventListener("click", () => {
+      const copies = clampInt($("dzCopies").value, 1, 99, 1);
+      $("dzCopies").value = copies;
+      Shell.print(Editor.renderBitmap(), {
+        copies, density: clampInt($("dzDensity").value, 1, 5, 3),
+        onMessage: say,
+        doneText: copies === 1 ? "Printed 1 label." : `Printed ${copies} labels.`,
+      });
+    });
+    $("dzExportPng").addEventListener("click", () => Exporters.png(Editor.paperCanvas(), Editor.state.designName).catch((e) => say(e.message, true)));
+    $("dzExportPdf").addEventListener("click", () => Exporters.pdf(Editor.paperCanvas(), Editor.state.designName).catch((e) => say(e.message, true)));
+  }
+
+  /* ---------- empty-canvas hint ---------- */
+  function updateEmptyHint() {
+    const hint = document.getElementById("dzEmptyHint");
+    if (hint) hint.hidden = Editor.objects().length > 0;
+  }
+
+  /* ---------- orientation ---------- */
+  function wireOrientation() {
+    document.querySelectorAll("[data-orientation]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const to = btn.dataset.orientation;
+        if (to === Geo.getOrientation()) return;
+        Editor.setOrientation(to);
+        document.querySelectorAll("[data-orientation]").forEach((b) =>
+          b.setAttribute("aria-pressed", String(b.dataset.orientation === to)));
+      });
+    });
+    Editor.on("orientationchange", () => {
+      const o = Geo.getOrientation();
+      const sz = document.getElementById("dzSizeText");
+      if (sz) sz.innerHTML = o === "portrait" ? "30 &times; 50 mm (portrait, printed rotated)" : "50 &times; 30 mm";
+      document.querySelectorAll("[data-orientation]").forEach((b) =>
+        b.setAttribute("aria-pressed", String(b.dataset.orientation === o)));
+    });
+  }
+
+  /* ---------- batch print ---------- */
+  function wireBatchPrint() {
+    $("dzBatchPrint").addEventListener("click", () => {
+      const start = parseInt(prompt("Start number:", "1"), 10);
+      if (Number.isNaN(start)) return;
+      const end = parseInt(prompt("End number:", "10"), 10);
+      if (Number.isNaN(end) || end < start) { say("Invalid range.", true); return; }
+      const step = parseInt(prompt("Step (usually 1):", "1"), 10) || 1;
+      if (!Shell.isConnected()) { say("Connect the printer first.", true); return; }
+      const count = Math.ceil((end - start + 1) / step);
+      if (!confirm(`Print ${count} labels with counter from ${start} to ${end}?`)) return;
+      (async () => {
+        for (let n = start; n <= end; n += step) {
+          say(`Printing ${n} of ${end}…`);
+          const canvas = renderWithSubstitutions({ n });
+          await new Promise((resolve, reject) => {
+            Shell.print(canvas, {
+              copies: 1,
+              density: parseInt($("dzDensity").value, 10) || 3,
+              onMessage: (msg, err) => { if (err) reject(new Error(msg)); },
+              doneText: "",
+            }).then(resolve).catch(reject);
+          });
+          if (n + step <= end) await new Promise(r => setTimeout(r, 300));
+        }
+        say(`Done. Printed ${count} labels.`);
+      })().catch((e) => say(e.message, true));
+    });
+  }
+
+  function renderWithSubstitutions(vars) {
+    // Clone objects, substitute {n} and {date:format} placeholders in text content.
+    const origObjects = Editor.objects().map(o => JSON.parse(JSON.stringify(o)));
+    const substituted = origObjects.map((o) => {
+      if (o.type === "text" && o.text && vars) {
+        let t = o.text;
+        if (vars.n != null) t = t.replace(/\{n\}/g, String(vars.n));
+        t = t.replace(/\{date:([^}]+)\}/g, (_, fmt) => formatDate(new Date(), fmt));
+        t = t.replace(/\{date\}/g, formatDate(new Date(), "YYYY-MM-DD"));
+        o.text = t;
+      }
+      return o;
+    });
+    const canvas = ImageProc.newCanvas(Geo.PAPER_W, Geo.PAPER_H);
+    Render.renderPaper(canvas, substituted, { sources: Editor.sources });
+    ImageProc.thresholdCanvas(canvas.getContext("2d", {willReadFrequently:true}), Geo.PAPER_W, Geo.PAPER_H);
+    const bmp = ImageProc.newCanvas(Geo.BITMAP_W, Geo.BITMAP_H);
+    if (Geo.getOrientation() === "portrait") {
+      const ctx2 = bmp.getContext("2d");
+      ctx2.translate(Geo.PAPER_H, 0);
+      ctx2.rotate(Math.PI / 2);
+      ctx2.drawImage(canvas, 0, 0);
+      const cropped = ImageProc.newCanvas(Geo.BITMAP_W, Geo.BITMAP_H);
+      cropped.getContext("2d").drawImage(bmp, Geo.HEAD_X, 0, Geo.BITMAP_W, Geo.BITMAP_H, 0, 0, Geo.BITMAP_W, Geo.BITMAP_H);
+      return cropped;
+    }
+    bmp.getContext("2d").drawImage(canvas, Geo.HEAD_X, 0, Geo.BITMAP_W, Geo.BITMAP_H, 0, 0, Geo.BITMAP_W, Geo.BITMAP_H);
+    return bmp;
+  }
+
+  /* ---------- date insertion ---------- */
+  const DATE_FORMATS = [
+    { label: "YYYY-MM-DD", fmt: "YYYY-MM-DD" },
+    { label: "DD-MM-YYYY", fmt: "DD-MM-YYYY" },
+    { label: "MM/DD/YYYY", fmt: "MM/DD/YYYY" },
+    { label: "DD/MM/YYYY", fmt: "DD/MM/YYYY" },
+    { label: "YYYY",       fmt: "YYYY" },
+    { label: "DD MMM YYYY",fmt: "DD MMM YYYY" },
+  ];
+  const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  function formatDate(d, fmt) {
+    const y = d.getFullYear(), mo = d.getMonth(), dd = String(d.getDate()).padStart(2,"0");
+    const mm = String(mo + 1).padStart(2,"0");
+    return fmt.replace("YYYY", y).replace("MM", mm).replace("DD", dd).replace("MMM", MONTHS[mo]);
+  }
+  function wireDateInsert() {
+    $("dzDateSelect").addEventListener("change", () => {
+      const fmt = $("dzDateSelect").value;
+      const sel = Editor.selected();
+      const dateStr = formatDate(new Date(), fmt);
+      if (sel && sel.type === "text") {
+        Editor.update(sel.id, { text: (sel.text ? sel.text + "\n" : "") + dateStr }, "now");
+      } else {
+        Editor.add(Objects.create("text", { text: dateStr, fontSize: 12 }));
+      }
+    });
+  }
+
+  /* ---------- templates ---------- */
+  const TEMPLATES = [
+    {
+      name: "Plain text",
+      build: () => {
+        Editor.newDoc();
+        Editor.add(Objects.create("text", { text: "Label text", fontSize: 20, bold: true, align: "center" }));
+      },
+    },
+    {
+      name: "Product label",
+      build: () => {
+        Editor.newDoc();
+        Editor.add(Objects.create("border", Objects.BORDER_PRESETS.rounded));
+        const title = Objects.create("text", { text: "Product Name", fontSize: 14, bold: true, align: "center", w: 200 });
+        title.x = Geo.PRINTABLE.x + 4; title.y = 16; Objects.constrain(title); Editor.add(title);
+        const sub = Objects.create("text", { text: "Company · 100g", fontSize: 9, align: "center", w: 200 });
+        sub.x = Geo.PRINTABLE.x + 4; sub.y = 50; Objects.constrain(sub); Editor.add(sub);
+        const qr = Objects.create("qr", { content: "https://example.com", moduleSize: 4 });
+        qr.x = Geo.PRINTABLE.x + Geo.PRINTABLE.w - 100; qr.y = 20; Objects.constrain(qr); Editor.add(qr);
+      },
+    },
+    {
+      name: "Barcode label",
+      build: () => {
+        Editor.newDoc();
+        const title = Objects.create("text", { text: "Item Description", fontSize: 11, bold: true, align: "left", w: 300 });
+        title.x = Geo.PRINTABLE.x + 4; title.y = 16; Objects.constrain(title); Editor.add(title);
+        const bc = Objects.create("barcode", { format: "CODE128", content: "ITEM-0001", w: 300, h: 64, showText: true });
+        bc.x = Geo.PRINTABLE.x + 4; bc.y = 44; Objects.constrain(bc); Editor.add(bc);
+      },
+    },
+    {
+      name: "QR card",
+      build: () => {
+        Editor.newDoc();
+        Editor.add(Objects.create("border", Objects.BORDER_PRESETS.thin));
+        const qr = Objects.create("qr", { content: "https://example.com", moduleSize: 5, caption: true, captionText: "Scan me" });
+        Editor.add(qr);
+      },
+    },
+    {
+      name: "Address label",
+      build: () => {
+        Editor.newDoc();
+        const t = Objects.create("text", { text: "Name Surname\n123 Street Name\nCity, Country", fontSize: 11, align: "left", w: 300 });
+        t.x = Geo.PRINTABLE.x + 8; t.y = Geo.PRINTABLE.y + 8; Objects.constrain(t); Editor.add(t);
+      },
+    },
+  ];
+
+  function wireTemplates() {
+    const list = $("dzTemplateList");
+    if (!list) return;
+    TEMPLATES.forEach((tpl) => {
+      const btn = document.createElement("button");
+      btn.type = "button"; btn.textContent = tpl.name;
+      btn.addEventListener("click", () => {
+        if (Editor.state.dirty && !confirm("Discard unsaved changes?")) return;
+        tpl.build();
+        say("Template loaded.");
+      });
+      list.appendChild(btn);
+    });
+  }
+
+  /* ---------- save button with visual confirmation ---------- */
+  function wireSaveConfirm() {
+    const btn = $("dzSave");
+    const original = btn.textContent;
+    Editor.on("meta", () => {
+      if (!Editor.state.dirty) {
+        btn.textContent = "✓ Saved";
+        btn.classList.add("dz-saved");
+        clearTimeout(btn._saveTimer);
+        btn._saveTimer = setTimeout(() => {
+          btn.textContent = original;
+          btn.classList.remove("dz-saved");
+        }, 2000);
+      }
+    });
+    btn.addEventListener("click", () => {
+      const r = Store.saveDesign(Editor.serialize());
+      if (r.ok) { Editor.markSaved(r.id); renderDesignList(); }
+      else say(r.error, true);
+    });
+  }
+
+  /* ---------- init / onShow ---------- */
+  function init() {
+    // Wire the print bar FIRST so the message sink is set before anything else
+    // runs. If a later init step throws, the error will be shown in the designer.
+    wirePrintBar();
+    Icons.load();   // fetches vendor/icons.json in the background
+
+    try { buildSymbolMenu(); } catch (e) {
+      say("Symbol palette could not load (" + e.message + "). Other tools still work.", true);
+    }
+    wireToggles();
+    wireAddButtons();
+    wireLogoUpload();
+    wireMeta();
+    wireArrange();
+    wireOrientation();
+    wireBatchPrint();
+    wireDateInsert();
+    wireTemplates();
+    wireSaveConfirm();
+    CanvasView.init();
+    Panels.init();
+    renderLogoList();
+    renderDesignList();
+    updateHistory();
+
+    Editor.on("change", updateEmptyHint);
+    updateEmptyHint();
+  }
+
+  function onShow() { renderDesignList(); renderLogoList(); updatePrintButton(); }
+
+  return { init, onShow, saveToLibrary };
+})();

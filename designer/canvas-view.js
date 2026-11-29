@@ -1,0 +1,207 @@
+/* canvas-view.js — the label as an editable surface.
+ * Handles drag/move, resize handles, and a rotation handle (circular, above selection).
+ * Rotation drag: computes angle between object centre and pointer in label space.
+ * Resize drag: transforms screen-space delta into the object's local (unrotated) space
+ *              before passing to resize.js, so resize handles work on rotated objects.
+ */
+const CanvasView = (function () {
+  "use strict";
+  const SNAP_DISTANCE = 4;
+
+  let canvas, overlay, selBox, guideLayer, drag = null;
+
+  const pct  = (v, total) => (v / total * 100) + "%";
+  const snapOn = () => { const el = document.getElementById("dzSnap"); return el ? el.checked : true; };
+
+  function div(cls, parent) {
+    const d = document.createElement("div");
+    d.className = cls;
+    if (parent) parent.appendChild(d);
+    return d;
+  }
+  function place(el, b) {
+    el.style.left   = pct(b.x, Geo.PAPER_W);
+    el.style.top    = pct(b.y, Geo.PAPER_H);
+    el.style.width  = pct(b.w, Geo.PAPER_W);
+    el.style.height = pct(b.h, Geo.PAPER_H);
+  }
+  function toDesign(e) {
+    const r = overlay.getBoundingClientRect();
+    return { x: (e.clientX - r.left) / r.width * Geo.PAPER_W, y: (e.clientY - r.top) / r.height * Geo.PAPER_H };
+  }
+
+  /* ---------- rendering ---------- */
+  function refresh() {
+    Editor.renderPaper(canvas);
+    updateSelection();
+  }
+
+  function updateSelection() {
+    const o = Editor.selected();
+    selBox.innerHTML = "";
+    if (!o) { selBox.hidden = true; return; }
+    selBox.hidden = false;
+    const b = Objects.box(o);
+    place(selBox, b);
+
+    // CSS rotation around the centre of the unrotated box.
+    const rot = o.rotation || 0;
+    selBox.style.transform       = rot ? `rotate(${rot}deg)` : "";
+    selBox.style.transformOrigin = "center";
+
+    Resize.handlesFor(o).forEach((h) => {
+      const el = div(h === "rotate" ? "dz-rotate-handle" : "dz-handle", selBox);
+      el.dataset.handle = h;
+    });
+  }
+
+  function showGuides(result) {
+    guideLayer.innerHTML = "";
+    if (!result) return;
+    result.guides.forEach((g) => {
+      const el = div("dz-guide " + (g.orient === "v" ? "v" : "h"), guideLayer);
+      if (g.orient === "v") el.style.left = pct(g.pos, Geo.PAPER_W);
+      else                   el.style.top  = pct(g.pos, Geo.PAPER_H);
+    });
+    result.gaps.forEach((g) => {
+      const el = div("dz-gap", guideLayer);
+      place(el, { x: Math.min(g.x1,g.x2), y: Math.min(g.y1,g.y2),
+                  w: Math.max(Math.abs(g.x2-g.x1), 0), h: Math.max(Math.abs(g.y2-g.y1), 0) });
+      el.classList.add(g.y1 === g.y2 ? "gh" : "gv");
+    });
+  }
+
+  /* ---------- mouse ---------- */
+  function onDown(e) {
+    if (e.button !== 0) return;
+    const pt = toDesign(e);
+    const handle = e.target.dataset && e.target.dataset.handle;
+    const sel = Editor.selected();
+
+    if (handle === "rotate" && sel) {
+      const b = Objects.box(sel);
+      drag = { mode: "rotate", id: sel.id, cx: b.x + b.w / 2, cy: b.y + b.h / 2,
+               startRot: sel.rotation || 0, changed: false };
+      overlay.setPointerCapture(e.pointerId);
+      e.preventDefault(); return;
+    }
+    if (handle && sel) {
+      drag = { mode: "resize", handle, start: JSON.parse(JSON.stringify(sel)),
+               x0: pt.x, y0: pt.y, id: sel.id, changed: false };
+      overlay.setPointerCapture(e.pointerId);
+      e.preventDefault(); return;
+    }
+    const o = Editor.hitTest(pt.x, pt.y);
+    if (!o) { Editor.select(null); return; }
+    Editor.select(o.id);
+    drag = { mode: "move", start: JSON.parse(JSON.stringify(o)), box: Objects.box(o),
+             x0: pt.x, y0: pt.y, id: o.id, changed: false };
+    overlay.setPointerCapture(e.pointerId);
+    e.preventDefault();
+  }
+
+  function onMove(e) {
+    const pt = toDesign(e);
+    if (!drag) {
+      overlay.style.cursor = Editor.hitTest(pt.x, pt.y) ? "move" : "default";
+      return;
+    }
+
+    if (drag.mode === "rotate") {
+      drag.changed = true;
+      // Angle from centre to pointer, 0° = straight up (north).
+      const dx = pt.x - drag.cx, dy = pt.y - drag.cy;
+      let angle = (Math.atan2(dx, -dy) * 180 / Math.PI + 360) % 360;
+      // Snap to 15° steps unless Alt held.
+      if (snapOn() && !e.altKey) angle = Math.round(angle / 15) * 15 % 360;
+      Editor.update(drag.id, { rotation: Math.round(angle) }, "none");
+      return;
+    }
+
+    const dx = pt.x - drag.x0, dy = pt.y - drag.y0;
+    if (!drag.changed && Math.abs(dx) + Math.abs(dy) < 1) return;
+    drag.changed = true;
+
+    if (drag.mode === "resize") {
+      // Transform the screen delta into the object's local (unrotated) space.
+      const rot = drag.start.rotation || 0;
+      let ldx = dx, ldy = dy;
+      if (rot !== 0) {
+        const r = -rot * Math.PI / 180;
+        ldx = dx * Math.cos(r) - dy * Math.sin(r);
+        ldy = dx * Math.sin(r) + dy * Math.cos(r);
+      }
+      Editor.update(drag.id, Resize.compute(drag.start, drag.handle, ldx, ldy), "none");
+      return;
+    }
+
+    // Move
+    const b = { x: Math.round(drag.box.x + dx), y: Math.round(drag.box.y + dy),
+                w: drag.box.w, h: drag.box.h };
+    let result = null;
+    if (snapOn() && !e.altKey) {
+      const others = Editor.objects()
+        .filter((o) => o.id !== drag.id && o.type !== "border")
+        .map(Objects.box);
+      result = Snap.compute(b, others, SNAP_DISTANCE);
+      b.x += result.dx; b.y += result.dy;
+    }
+    const pos = Geo.clampPos(b, Editor.get(drag.id) && (Editor.get(drag.id).rotation || 0));
+    Editor.update(drag.id, { x: pos.x, y: pos.y }, "none");
+    showGuides(result);
+  }
+
+  function onUp(e) {
+    if (!drag) return;
+    const changed = drag.changed;
+    drag = null;
+    showGuides(null);
+    try { overlay.releasePointerCapture(e.pointerId); } catch (_) { /* already released */ }
+    if (changed) Editor.commit();
+  }
+
+  function init() {
+    canvas  = document.getElementById("dzCanvas");
+    overlay = document.getElementById("dzOverlay");
+    overlay.innerHTML = "";
+
+    place(div("dz-dead", overlay), { x: 0, y: 0, w: Geo.HEAD_X, h: Geo.PAPER_H });
+    place(div("dz-dead", overlay), { x: Geo.PAPER_W - Geo.HEAD_X, y: 0, w: Geo.HEAD_X, h: Geo.PAPER_H });
+    place(div("dz-margin", overlay), Geo.PRINTABLE);
+    guideLayer = div("dz-guides", overlay);
+    selBox = div("dz-sel", overlay);
+    selBox.hidden = true;
+
+    overlay.addEventListener("pointerdown",  onDown);
+    overlay.addEventListener("pointermove",  onMove);
+    overlay.addEventListener("pointerup",    onUp);
+    overlay.addEventListener("pointercancel",onUp);
+    overlay.addEventListener("dblclick", (e) => {
+      const pt = toDesign(e), o = Editor.hitTest(pt.x, pt.y);
+      if (o && o.type === "text" && typeof Panels !== "undefined") Panels.focusText();
+    });
+
+    Editor.on("change", refresh);
+    Editor.on("select", updateSelection);
+    Editor.on("orientationchange", () => { rebuildOverlay(); refresh(); });
+    refresh();
+  }
+
+  function rebuildOverlay() {
+    // Update canvas dimensions to match the new orientation, and
+    // toggle the .portrait CSS class so the stage uses the right size.
+    canvas.width  = Geo.PAPER_W;
+    canvas.height = Geo.PAPER_H;
+    const stage = document.getElementById("dzStage");
+    if (stage) stage.classList.toggle("portrait", Geo.getOrientation() === "portrait");
+    overlay.innerHTML = "";
+    place(div("dz-dead", overlay), { x: 0, y: 0, w: Geo.HEAD_X, h: Geo.PAPER_H });
+    place(div("dz-dead", overlay), { x: Geo.PAPER_W - Geo.HEAD_X, y: 0, w: Geo.HEAD_X, h: Geo.PAPER_H });
+    place(div("dz-margin", overlay), Geo.PRINTABLE);
+    guideLayer = div("dz-guides", overlay);
+    selBox = div("dz-sel", overlay);
+    selBox.hidden = true;
+  }
+
+  return { init, refresh, toDesign };
+})();
