@@ -2,7 +2,7 @@
 
 Design and print labels on a **NIIMBOT B1** from your browser, over Bluetooth. No app, no account, no install.
 
-I built this after watching a friend try to print jam-jar labels with the official phone app. This is the tool I wished she had.
+I built this after watching a friend try to print jam-jar labels with the official phone app. This is the tool I wished they had.
 
 **Use it online:** `https://huseyinncol-ux.github.io/niimbot-label-printer/`  
 Needs **Google Chrome** (Mac, Windows, Linux, ChromeOS, Android). Safari and iPhone do not support Web Bluetooth.
