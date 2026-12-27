@@ -92,7 +92,7 @@ const Objects = (function () {
     let o;
     switch (type) {
       case "text":
-        o = { type, w: 220, text: "Text", fontSize: 14, bold: false, align: "center", rotation: 0, font: "system" };
+        o = { type, w: 220, text: T("Text"), fontSize: 14, bold: false, align: "center", rotation: 0, font: "system" };
         Object.assign(o, props);
         { const b = box(Object.assign({ x: 0, y: 0 }, o)); Object.assign(o, centered(o.w, b.h)); } break;
       case "image":
@@ -224,14 +224,14 @@ const Objects = (function () {
 
   function label(o) {
     switch (o.type) {
-      case "text": return "Text: " + ((o.text || "").split("\n")[0].slice(0, 18) || "(empty)");
-      case "image": return (o.name ? "Image: " + o.name.slice(0, 16) : "Image");
-      case "shape": return "Symbol: " + ((Shapes.LIST.find((s) => s.id === o.shape) || {}).label || o.shape);
-      case "border": return "Border";
-      case "line": return o.orient === "h" ? "Horizontal line" : "Vertical line";
-      case "qr": return "QR code";
-      case "barcode": return "Barcode: " + (o.format || "CODE128");
-      case "icon": return "Icon: " + (o.iconName || "");
+      case "text": return T("Text: %1", (o.text || "").split("\n")[0].slice(0, 18) || T("(empty)"));
+      case "image": return (o.name ? T("Image: %1", o.name.slice(0, 16)) : T("Image"));
+      case "shape": return T("Symbol: %1", T((Shapes.LIST.find((s) => s.id === o.shape) || {}).label || o.shape));
+      case "border": return T("Border");
+      case "line": return T(o.orient === "h" ? "Horizontal line" : "Vertical line");
+      case "qr": return T("QR code");
+      case "barcode": return T("Barcode: %1", o.format || "CODE128");
+      case "icon": return T("Icon: %1", Lang.icon(o.iconName || ""));
       default: return o.type;
     }
   }

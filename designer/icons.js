@@ -119,12 +119,13 @@ const Icons = (function () {
 
     const header = document.createElement("div");
     header.className = "dz-icon-header";
-    header.innerHTML = '<span>Choose an icon</span><button type="button" class="dz-icon-close">✕</button>';
+    header.innerHTML = '<span></span><button type="button" class="dz-icon-close">✕</button>';
+    header.querySelector("span").textContent = T("Choose an icon");
     header.querySelector("button").addEventListener("click", closePicker);
 
     const search = document.createElement("input");
     search.type = "text";
-    search.placeholder = "Search icons…";
+    search.placeholder = T("Search icons…");
     search.className = "dz-icon-search";
     search.setAttribute("autocomplete","off");
 
@@ -133,9 +134,9 @@ const Icons = (function () {
 
     function renderGrid(filter) {
       grid.innerHTML = "";
-      const q = (filter || "").toLowerCase().replace(/-/g," ");
+      const q = Csv.fold(filter || "").replace(/-/g," ");
       const items = q
-        ? _flat.filter(ic => ic.name.replace(/-/g," ").includes(q) || ic.cat.toLowerCase().includes(q))
+        ? _flat.filter(ic => [ic.name.replace(/-/g," "), ic.cat, Lang.icon(ic.name), T(ic.cat)].some((s) => Csv.fold(s).includes(q)))
         : _flat;
 
       if (!q && _data) {
@@ -143,7 +144,7 @@ const Icons = (function () {
         for (const [cat, icons] of Object.entries(_data)) {
           const catHead = document.createElement("div");
           catHead.className = "dz-icon-cat";
-          catHead.textContent = cat;
+          catHead.textContent = T(cat);
           grid.appendChild(catHead);
           for (const [name, paths] of Object.entries(icons)) {
             grid.appendChild(_makeCell(name, paths));
@@ -154,7 +155,7 @@ const Icons = (function () {
         if (!items.length) {
           const p = document.createElement("p");
           p.className = "dz-note"; p.style.padding = "16px";
-          p.textContent = "No icons match \"" + q + "\".";
+          p.textContent = T("No icons match \"%1\".", filter);
           grid.appendChild(p);
         }
       }
@@ -177,7 +178,7 @@ const Icons = (function () {
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "dz-icon-cell";
-    btn.title = name;
+    btn.title = Lang.icon(name);
 
     // mini preview canvas (32×32)
     const preview = document.createElement("canvas");
@@ -190,7 +191,7 @@ const Icons = (function () {
     pc.restore();
 
     const lbl = document.createElement("span");
-    lbl.textContent = name.replace(/-/g, " ");
+    lbl.textContent = Lang.icon(name);
 
     btn.appendChild(preview);
     btn.appendChild(lbl);
@@ -203,7 +204,7 @@ const Icons = (function () {
 
   function openPicker(callback) {
     closePicker();
-    if (!_ready) { alert("Icons are still loading, please try again."); return; }
+    if (!_ready) { alert(T("Icons are still loading, please try again.")); return; }
     _callback = callback;
     _pickerEl = _buildPicker();
   }

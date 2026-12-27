@@ -9,7 +9,7 @@ const Csv = (function () {
   // Excel often saves CSV in the old Windows encoding instead of UTF-8.
   function decode(buffer) {
     const b = new Uint8Array(buffer);
-    if (b[0] === 0x50 && b[1] === 0x4B) throw new Error("This is an Excel workbook. Save it as CSV, or copy the cells and paste them here.");
+    if (b[0] === 0x50 && b[1] === 0x4B) throw new Error(T("This is an Excel workbook. Save it as CSV, or copy the cells and paste them here."));
     if (b[0] === 0xFF && b[1] === 0xFE) return new TextDecoder("utf-16le").decode(b);
     try { return new TextDecoder("utf-8", { fatal: true }).decode(b); }
     catch (_) { return new TextDecoder("windows-1254").decode(b); }
@@ -45,7 +45,7 @@ const Csv = (function () {
       else if (ch === "\r") { if (text[i + 1] !== "\n") endRecord(); }
       else if (!wasQuoted || ch.trim()) val += ch;
     }
-    if (quoted) throw new Error("A quotation mark (\") in the table is never closed.");
+    if (quoted) throw new Error(T("A quotation mark (\") in the table is never closed."));
     if (val || wasQuoted || rec.length) endRecord();
     return out;
   }
@@ -58,19 +58,19 @@ const Csv = (function () {
     const hint = /^sep=(.)\r?\n/i.exec(text);
     if (hint) { sep = hint[1]; text = text.slice(hint[0].length); } else sep = separatorOf(text);
     const recs = records(text, sep);
-    if (!recs.length || recs[0].every((v) => !v)) throw new Error("The first row must contain the column names.");
+    if (!recs.length || recs[0].every((v) => !v)) throw new Error(T("The first row must contain the column names."));
     const head = recs[0], keys = head.map(fold);
-    keys.forEach((k, i) => { if (k && keys.indexOf(k) !== i) throw new Error(`Two columns are called "${head[i]}".`); });
+    keys.forEach((k, i) => { if (k && keys.indexOf(k) !== i) throw new Error(T("Two columns are called \"%1\".", head[i])); });
     const rows = [];
     recs.slice(1).forEach((r, i) => {
       if (r.every((v) => !v)) return;
       const line = i + 2;
-      if (r.slice(head.length).some((v) => v)) throw new Error(`Row ${line} has more values than there are columns. Put values that contain "${sep || ","}" in quotation marks.`);
+      if (r.slice(head.length).some((v) => v)) throw new Error(T("Row %1 has more values than there are columns. Put values that contain \"%2\" in quotation marks.", line, sep || ","));
       const values = new Map();
       keys.forEach((k, c) => { if (k) values.set(k, r[c] || ""); });
       rows.push({ line, values });
     });
-    if (!rows.length) throw new Error("There are no rows below the column names.");
+    if (!rows.length) throw new Error(T("There are no rows below the column names."));
     return { columns: head.filter((v) => v), rows };
   }
 

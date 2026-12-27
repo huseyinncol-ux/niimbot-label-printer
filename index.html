@@ -16,9 +16,10 @@
       <button type="button" data-mode="designer" aria-pressed="false">Designer</button>
     </div>
     <div class="printer-bar">
-      <span id="printerStatus">Printer: not connected</span>
+      <span id="printerStatus" data-dyn>Printer: not connected</span>
       <button id="btnConnect" type="button">Connect printer</button>
       <button id="btnDisconnect" type="button" disabled>Disconnect</button>
+      <button id="btnLang" type="button" data-dyn></button>
     </div>
   </header>
 
@@ -27,7 +28,7 @@
     <main>
       <section class="controls" aria-label="Label settings">
         <label for="text">Text</label>
-        <textarea id="text" rows="6" spellcheck="false">Label text</textarea>
+        <textarea id="text" data-dyn rows="6" spellcheck="false">Label text</textarea>
 
         <div class="row">
           <label for="size">Font size</label>
@@ -78,7 +79,7 @@
     <div class="dz-topbar">
       <input id="dzName" type="text" value="Untitled label" aria-label="Design name" maxlength="60">
       <span id="dzDirty" class="dz-dirty" aria-live="polite"></span>
-      <button id="dzSave" type="button">Save</button>
+      <button id="dzSave" data-dyn type="button">Save</button>
       <button id="dzNew" type="button">New</button>
       <span class="dz-sep"></span>
       <div class="segmented" role="group" aria-label="Label orientation">
@@ -175,7 +176,7 @@
             Drop an image file here to add it directly.
           </div>
         </div>
-        <p id="dzHint" class="dz-hint"><span id="dzSizeText">50 &times; 30 mm</span> label. Drag objects to move them, drag the squares to resize. Shift-click or draw a frame to select several; copy and paste work as usual. Drop an image file onto the label to add it. Shaded edges (1 mm) cannot be printed.</p>
+        <p id="dzHint" class="dz-hint"><span id="dzSizeText" data-dyn>50 &times; 30 mm</span> label. Drag objects to move them, drag the squares to resize. Shift-click or draw a frame to select several; copy and paste work as usual. Drop an image file onto the label to add it. Shaded edges (1 mm) cannot be printed.</p>
 
         <div class="dz-printbar">
           <label for="dzCopies">Copies</label>
@@ -195,13 +196,7 @@
       <!-- right: properties -->
       <aside class="dz-right" aria-label="Properties">
         <h3>Selected object</h3>
-        <div id="dzProps">
-          <p class="dz-note">Nothing selected.</p>
-          <p class="dz-note"><b>To get started:</b><br>
-          1. Click <b>Text</b> on the left to add a text box.<br>
-          2. Click the text on the label to select it.<br>
-          3. Edit its content and size here.</p>
-        </div>
+        <div id="dzProps" data-dyn></div>
         <div id="dzAlign" class="dz-arrange" role="group" aria-label="Align selected objects" hidden>
           <button type="button" data-align-objects="left">Align left</button>
           <button type="button" data-align-objects="top">Align top</button>
@@ -262,10 +257,14 @@
           <button id="dzBatchNext" type="button" aria-label="Next label">▶</button>
         </div>
         <p id="dzBatchMessage" class="dz-message" role="status" aria-live="polite"></p>
-        <button id="dzBatchGo" type="button" class="primary" disabled>Print</button>
+        <button id="dzBatchGo" data-dyn type="button" class="primary" disabled>Print</button>
       </div>
     </div>
   </dialog>
+
+  <!-- language first: the other scripts use it -->
+  <script src="lang-tr.js"></script>
+  <script src="i18n.js"></script>
 
   <!-- shared printer driver and Basic Mode -->
   <script src="vendor/niimbot.js"></script>

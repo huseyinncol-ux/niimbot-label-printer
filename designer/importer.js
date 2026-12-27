@@ -22,7 +22,7 @@ const Importer = (function () {
     return new Promise((resolve, reject) => {
       const img = new Image();
       img.onload = () => resolve(img);
-      img.onerror = () => reject(new Error("This file could not be read as an image."));
+      img.onerror = () => reject(new Error(T("This file could not be read as an image.")));
       img.src = url;
     });
   }
@@ -37,14 +37,14 @@ const Importer = (function () {
 
   async function fromFile(file) {
     const type = typeOf(file);
-    if (TYPES.indexOf(type) < 0) throw new Error("Unsupported file type. Use PNG, JPG or SVG.");
-    if (file.size > MAX_BYTES) throw new Error("The file is larger than 10 MB.");
+    if (TYPES.indexOf(type) < 0) throw new Error(T("Unsupported file type. Use PNG, JPG or SVG."));
+    if (file.size > MAX_BYTES) throw new Error(T("The file is larger than 10 MB."));
 
     let url, sw = 0, sh = 0;
     if (type === "image/svg+xml") {
       const text = await file.text();
       if (/<script|<foreignObject|\son[a-z]+\s*=|javascript:|<!ENTITY|<iframe|<embed|<object/i.test(text)) {
-        throw new Error("This SVG contains scripts or embedded content, so it was not imported.");
+        throw new Error(T("This SVG contains scripts or embedded content, so it was not imported."));
       }
       [sw, sh] = svgSize(text);
       url = URL.createObjectURL(new Blob([text], { type: "image/svg+xml" }));
@@ -55,7 +55,7 @@ const Importer = (function () {
     try {
       const img = await loadImage(url);
       let w = img.naturalWidth || sw, h = img.naturalHeight || sh;
-      if (!w || !h) throw new Error("The image has no size.");
+      if (!w || !h) throw new Error(T("The image has no size."));
       const scale = type === "image/svg+xml" ? MAX_SIDE / Math.max(w, h) : Math.min(1, MAX_SIDE / Math.max(w, h));
       w = Math.max(1, Math.round(w * scale)); h = Math.max(1, Math.round(h * scale));
       const canvas = document.createElement("canvas");
@@ -67,7 +67,7 @@ const Importer = (function () {
       try {
         const d = ctx.getImageData(0, 0, w, h).data;
         for (let i = 3; i < d.length; i += 4) if (d[i] < 250) { hasAlpha = true; break; }
-      } catch (e) { throw new Error("This image cannot be read safely by the browser."); }
+      } catch (e) { throw new Error(T("This image cannot be read safely by the browser.")); }
       const dataUrl = hasAlpha ? canvas.toDataURL("image/png") : canvas.toDataURL("image/jpeg", 0.9);
       return { canvas, dataUrl, width: w, height: h, hasAlpha, name: file.name.replace(/\.[^.]+$/, "") };
     } finally {

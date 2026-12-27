@@ -5,7 +5,7 @@ const Exporters = (function () {
   "use strict";
 
   function safeName(name) {
-    return (name || "label").replace(/[^\w\- ]+/g, "").trim().replace(/\s+/g, "-").slice(0, 50) || "label";
+    return (name || "label").replace(/[^\p{L}\p{N}_\- ]+/gu, "").trim().replace(/\s+/g, "-").slice(0, 50) || "label";
   }
 
   function download(blob, filename) {
@@ -18,7 +18,7 @@ const Exporters = (function () {
 
   function png(canvas, name) {
     return new Promise((resolve, reject) => canvas.toBlob((b) => {
-      if (!b) return reject(new Error("Could not create the PNG."));
+      if (!b) return reject(new Error(T("Could not create the PNG.")));
       download(b, safeName(name) + ".png"); resolve();
     }, "image/png"));
   }

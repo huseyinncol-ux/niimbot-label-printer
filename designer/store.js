@@ -16,7 +16,7 @@ const Store = (function () {
     try { localStorage.setItem(key, JSON.stringify(value)); return { ok: true }; }
     catch (e) {
       const full = e && (e.name === "QuotaExceededError" || /quota/i.test(e.message || ""));
-      return { ok: false, error: full ? "Browser storage is full. Delete some saved designs or logos and try again." : "Could not save in this browser: " + (e && e.message) };
+      return { ok: false, error: full ? T("Browser storage is full. Delete some saved designs or logos and try again.") : T("Could not save in this browser: %1", e && e.message) };
     }
   }
 
@@ -28,7 +28,7 @@ const Store = (function () {
   function saveDesign(doc) {
     const all = read(K_DESIGNS);
     const now = Date.now();
-    const rec = { id: doc.id || uid("d"), name: doc.name || "Untitled label", updated: now, orientation: doc.orientation, objects: doc.objects, assets: doc.assets || {} };
+    const rec = { id: doc.id || uid("d"), name: doc.name || T("Untitled label"), updated: now, orientation: doc.orientation, objects: doc.objects, assets: doc.assets || {} };
     const i = all.findIndex((d) => d.id === rec.id);
     if (i >= 0) { rec.created = all[i].created; all[i] = rec; } else { rec.created = now; all.push(rec); }
     const r = write(K_DESIGNS, all);
@@ -37,15 +37,15 @@ const Store = (function () {
   function removeDesign(id) { return write(K_DESIGNS, read(K_DESIGNS).filter((d) => d.id !== id)); }
   function renameDesign(id, name) {
     const all = read(K_DESIGNS), d = all.find((x) => x.id === id);
-    if (!d) return { ok: false, error: "Design not found." };
+    if (!d) return { ok: false, error: T("Design not found.") };
     d.name = name; d.updated = Date.now();
     return write(K_DESIGNS, all);
   }
   function duplicateDesign(id) {
     const all = read(K_DESIGNS), d = all.find((x) => x.id === id);
-    if (!d) return { ok: false, error: "Design not found." };
+    if (!d) return { ok: false, error: T("Design not found.") };
     const copy = JSON.parse(JSON.stringify(d));
-    copy.id = uid("d"); copy.name = d.name + " (copy)"; copy.created = copy.updated = Date.now();
+    copy.id = uid("d"); copy.name = T("%1 (copy)", d.name); copy.created = copy.updated = Date.now();
     all.push(copy);
     const r = write(K_DESIGNS, all);
     return r.ok ? { ok: true, id: copy.id } : r;
@@ -98,9 +98,9 @@ const Store = (function () {
    * backup is added next to the current one. -> { ok, designs, logos, skipped } or { ok:false, error } */
   function importAll(data) {
     if (!isObj(data) || data.app !== APP || !Array.isArray(data.designs) || !Array.isArray(data.logos)) {
-      return { ok: false, error: "This is not a backup file from this label printer." };
+      return { ok: false, error: T("This is not a backup file from this label printer.") };
     }
-    if (data.version !== 1) return { ok: false, error: "This backup was made by a newer version of the label printer." };
+    if (data.version !== 1) return { ok: false, error: T("This backup was made by a newer version of the label printer.") };
     const all = read(K_DESIGNS), logoList = read(K_LOGOS), before = all.slice();
     const content = (d) => JSON.stringify([d.orientation || null, d.objects, d.assets || {}]);
     let addedDesigns = 0, addedLogos = 0, skipped = 0;
@@ -110,8 +110,9 @@ const Store = (function () {
       const current = all.find((x) => x.id === d.id);
       if (current) {
         if (current.name === d.name && content(current) === content(d)) return;           // already here
-        rec.name = d.name + " (from backup)";
-        if (all.some((x) => x.name === rec.name && content(x) === content(d))) return;    // restored before
+        rec.name = T("%1 (from backup)", d.name);
+        // Restored before, perhaps with the interface in another language.
+        if (all.some((x) => x.id !== d.id && x.name.startsWith(d.name + " (") && content(x) === content(d))) return;
         rec.id = uid("d");
       }
       all.push(rec); addedDesigns++;

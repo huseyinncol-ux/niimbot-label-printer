@@ -47,17 +47,18 @@ const Shell = (function () {
     subscribers.forEach((fn) => { try { fn(); } catch (e) { console.error(e); } });
   }
 
-  function setStatus(text) { el.status.textContent = "Printer: " + text; }
+  let statusText = () => T("not connected");      // a function, so it can be said again in another language
+  function setStatus(text) { statusText = text || (() => T("not connected")); el.status.textContent = T("Printer: %1", statusText()); }
 
   async function onConnect() {
     busy = true; notify();
-    message("Choose your printer in the Bluetooth window…");
+    message(T("Choose your printer in the Bluetooth window…"));
     try {
       const r = await Printer.connect();
-      setStatus(r.identified ? `connected (Niimbot B1, ${r.name})` : `connected (${r.name}, model not confirmed)`);
-      message("Connected.");
+      setStatus(() => (r.identified ? T("connected (Niimbot B1, %1)", r.name) : T("connected (%1, model not confirmed)", r.name)));
+      message(T("Connected."));
     } catch (e) {
-      setStatus("not connected");
+      setStatus();
       message(e.message, true);
     } finally {
       busy = false; notify();
@@ -67,15 +68,15 @@ const Shell = (function () {
   async function onDisconnect() {
     busy = true; notify();
     await Printer.disconnect();
-    setStatus("not connected");
-    message("Disconnected.");
+    setStatus();
+    message(T("Disconnected."));
     busy = false; notify();
   }
 
   // The printer switched off, fell asleep or went out of range. While printing, print() reports it.
   function onLost() {
-    setStatus("not connected");
-    if (!busy) message("The printer disconnected. It may have switched off. Click Connect printer to reconnect.", true);
+    setStatus();
+    if (!busy) message(T("The printer disconnected. It may have switched off. Click Connect printer to reconnect."), true);
     notify();
   }
 
@@ -85,17 +86,17 @@ const Shell = (function () {
     const say = opts.onMessage || message;
     if (busy) return;
     busy = true; notify();
-    say("Preparing…");
+    say(T("Preparing…"));
     try {
       await Printer.print(canvas, {
         copies: opts.copies,
         density: opts.density,
-        onProgress: (s) => { if (s && s !== "ok") say("Printing: " + s); },
+        onProgress: (s) => { if (s && s !== "ok") say(T("Printing: %1", s.replace(/[a-z][a-z ]*…/g, (x) => T(x)))); },
       });
-      say(opts.doneText || "Printed.");
+      say(opts.doneText || T("Printed."));
     } catch (e) {
       say(e.message, true);
-      if (!Printer.isConnected()) setStatus("not connected");
+      if (!Printer.isConnected()) setStatus();
     } finally {
       busy = false; notify();
     }
@@ -117,7 +118,7 @@ const Shell = (function () {
         try { mod.init(); }
         catch (e) {
           console.error(e);
-          message("Designer Mode failed to start: " + e.message + " Basic Mode is not affected.", true);
+          message(T("Designer Mode failed to start: %1 Basic Mode is not affected.", e.message), true);
         }
       }
     }
@@ -126,6 +127,12 @@ const Shell = (function () {
     notify();
   }
 
+  Lang.onChange(() => {
+    setStatus(statusText);
+    if (!busy) Object.values(sinks).forEach((sink) => sink(""));       // do not leave a message in the old language
+    notify();
+  });
+  setStatus();
   Printer.setOnLost(onLost);
   el.connect.addEventListener("click", onConnect);
   el.disconnect.addEventListener("click", onDisconnect);
@@ -135,7 +142,7 @@ const Shell = (function () {
   function start() {
     if (!Niimbot.isSupported()) {
       // Shown in whichever mode is active; the connect button stays disabled.
-      setTimeout(() => message("This browser does not support Web Bluetooth. Open this page in Google Chrome.", true), 0);
+      setTimeout(() => message(T("This browser does not support Web Bluetooth. Open this page in Google Chrome."), true), 0);
     }
     setMode(location.hash === "#designer" ? "designer" : "basic");
   }

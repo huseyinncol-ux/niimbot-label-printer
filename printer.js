@@ -41,16 +41,16 @@ const Printer = (function () {
     const name = (err && err.name) || "";
     const msg = (err && err.message) || String(err);
     if (name === "NotFoundError" && /cancel|chooser/i.test(msg)) {
-      return userError("No printer was selected.");
+      return userError(T("No printer was selected."));
     }
     if (name === "NotFoundError" || /adapter|bluetooth.*(off|unavailable)/i.test(msg)) {
-      return userError("Bluetooth is not available. Turn Bluetooth on in the Mac menu bar and try again.");
+      return userError(T("Bluetooth is not available. Turn Bluetooth on in the Mac menu bar and try again."));
     }
     if (name === "SecurityError" || name === "NotAllowedError") {
-      return userError("Chrome was not allowed to use Bluetooth. In macOS go to System Settings > Privacy & Security > Bluetooth and allow Google Chrome, then try again.");
+      return userError(T("Chrome was not allowed to use Bluetooth. In macOS go to System Settings > Privacy & Security > Bluetooth and allow Google Chrome, then try again."));
     }
     if (name === "NetworkError" || /GATT|connection attempt failed|disconnected/i.test(msg)) {
-      return userError("Could not connect to the printer. Make sure it is switched on and close to the Mac, and that the NIIMBOT app on a phone is closed (the printer accepts only one connection).");
+      return userError(T("Could not connect to the printer. Make sure it is switched on and close to the Mac, and that the NIIMBOT app on a phone is closed (the printer accepts only one connection)."));
     }
     return userError(msg);
   }
@@ -79,16 +79,16 @@ const Printer = (function () {
 
   async function connect() {
     if (!Niimbot.isSupported()) {
-      throw userError("This browser does not support Web Bluetooth. Open this page in Google Chrome on your Mac.");
+      throw userError(T("This browser does not support Web Bluetooth. Open this page in Google Chrome on your Mac."));
     }
     try {
       info = await identify();
       if (device && !device.gatt.connected) throw new Error("The printer disconnected");
       if (info && info.modelId != null && info.modelId !== B1_MODEL_ID) {
-        const found = `${info.label || "unknown model"} (model id ${info.modelId})`;
+        const found = info;
         await Niimbot.disconnect();
         info = null;
-        throw userError(`The selected printer is a ${found}. This tool only supports the Niimbot B1, so it was disconnected.`);
+        throw userError(T("The selected printer is a %1 (model id %2). This tool only supports the Niimbot B1, so it was disconnected.", found.label || T("unknown model"), found.modelId));
       }
       connected = true;
       return {
@@ -114,7 +114,7 @@ const Printer = (function () {
   /* Print a canvas (already 384 x 240, black/white).
    * options: { copies, density, onProgress } */
   async function print(canvas, options) {
-    if (!connected) throw userError("The printer is not connected. Click Connect printer first.");
+    if (!connected) throw userError(T("The printer is not connected. Click Connect printer first."));
 
     // Make sure the Bluetooth link is still alive. After the printer powers down,
     // the driver would otherwise reopen the device chooser in the middle of a print.
@@ -122,7 +122,7 @@ const Printer = (function () {
       await Niimbot.probe(0x40, [0x08], 1500);
     } catch (e) {
       connected = false;
-      throw userError("The printer connection was lost (it may have switched off). Click Connect printer.");
+      throw userError(T("The printer connection was lost (it may have switched off). Click Connect printer."));
     }
 
     const blob = await Label.toBlob(canvas);
@@ -139,7 +139,7 @@ const Printer = (function () {
       const msg = (e && e.message) || String(e);
       // Driver errors about unconfirmed jobs mean "check the paper", not "nothing printed".
       if (/not (confirm|acknowledg)|never ack|unconfirmed|stalled|did not confirm/i.test(msg)) {
-        throw userError(msg + " Check the label that came out: some labels may have printed.");
+        throw userError(T("%1 Check the label that came out: some labels may have printed.", msg));
       }
       throw explain(e);
     } finally {

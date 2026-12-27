@@ -42,7 +42,7 @@ const Barcode = (function () {
   const QUIET = 10;      // clear modules wanted on each side
   const MIN_QUIET = 4;   // clear modules always kept inside the box
   const TEXT_H = 18;     // dots reserved for the text line
-  const TOO_LONG = "Too much data for a barcode this wide, so it will not be printed. Make it wider, shorten the content, or use a QR code.";
+  const TOO_LONG = () => T("Too much data for a barcode this wide, so it will not be printed. Make it wider, shorten the content, or use a QR code.");
 
   // Product codes may be entered with or without their check digit. Full length including it:
   const GTIN = { EAN13: 13, EAN8: 8, UPC: 12 };
@@ -54,10 +54,10 @@ const Barcode = (function () {
 
   function validate(format, content) {
     const v = VALIDATORS[format];
-    if (!v) return { ok: false, error: "Unknown format." };
-    if (!content) return { ok: false, error: "Enter a value to encode." };
-    if (GTIN[format] === content.length && /^\d+$/.test(content) && !checkDigitOk(content)) return { ok: false, error: "The last digit (check digit) is wrong. Check the number, or leave the last digit out." };
-    if (!v.test(content)) return { ok: false, error: "Invalid content. " + v.hint + "." };
+    if (!v) return { ok: false, error: T("Unknown format.") };
+    if (!content) return { ok: false, error: T("Enter a value to encode.") };
+    if (GTIN[format] === content.length && /^\d+$/.test(content) && !checkDigitOk(content)) return { ok: false, error: T("The last digit (check digit) is wrong. Check the number, or leave the last digit out.") };
+    if (!v.test(content)) return { ok: false, error: T("Invalid content. %1.", T(v.hint)) };
     return { ok: true };
   }
 
@@ -96,11 +96,11 @@ const Barcode = (function () {
   function render(format, content, w, h, showText) {
     const vr = validate(format, content);
     if (!vr.ok) return { canvas: null, error: vr.error };
-    if (h < MIN_H) return { canvas: null, error: `Too short. Minimum height: ${MIN_H} dots.` };
+    if (h < MIN_H) return { canvas: null, error: T("Too short. Minimum height: %1 dots.", MIN_H) };
     const enc = encode(format, content);
-    if (!enc) return { canvas: null, error: "Could not encode this value." };
+    if (!enc) return { canvas: null, error: T("Could not encode this value.") };
     const m = moduleDots(enc, w);
-    if (m < 1) return { canvas: null, error: TOO_LONG };
+    if (m < 1) return { canvas: null, error: TOO_LONG() };
 
     const canvas = document.createElement("canvas");
     canvas.width = w; canvas.height = h;
@@ -122,11 +122,11 @@ const Barcode = (function () {
     const vr = validate(format, content);
     if (!vr.ok) return vr.error;
     const enc = encode(format, content);
-    if (!enc) return "Could not encode this value.";
+    if (!enc) return T("Could not encode this value.");
     const m = moduleDots(enc, w);
-    if (m < 1) return TOO_LONG;
-    if (m < GOOD_MODULE) return "The thinnest bars are only 1 dot wide and may not scan. Make the barcode wider, shorten the content, or use a QR code.";
-    if (h < WARN_H) return "Barcode is quite short. Scanners may struggle. Try a taller object.";
+    if (m < 1) return TOO_LONG();
+    if (m < GOOD_MODULE) return T("The thinnest bars are only 1 dot wide and may not scan. Make the barcode wider, shorten the content, or use a QR code.");
+    if (h < WARN_H) return T("Barcode is quite short. Scanners may struggle. Try a taller object.");
     return null;
   }
 

@@ -17,12 +17,12 @@ const Panels = (function () {
 
   function qrStatus(o) {
     const i = Objects.qrInfo(o);
-    if (i.status === "empty") return "Enter some text or a web address.";
-    if (i.status === "toolong") return "Too much data to fit on a 30 mm label at a size that scans reliably. Shorten the text.";
-    const head = `${i.n} × ${i.n} modules, ${i.m} dots each (${i.moduleMm.toFixed(2)} mm). Code is ${i.mm.toFixed(1)} mm wide. `;
-    if (i.m <= QR.MIN_MODULE) return head + "This is the smallest size that can scan. Test it with your phone before printing many.";
-    if (i.m < 5) return head + "Good size. Test-scan the first label.";
-    return head + "Large and easy to scan.";
+    if (i.status === "empty") return T("Enter some text or a web address.");
+    if (i.status === "toolong") return T("Too much data to fit on a 30 mm label at a size that scans reliably. Shorten the text.");
+    const head = T("%1 × %1 modules, %2 dots each (%3 mm). Code is %4 mm wide.", i.n, i.m, i.moduleMm.toFixed(2), i.mm.toFixed(1)) + " ";
+    if (i.m <= QR.MIN_MODULE) return head + T("This is the smallest size that can scan. Test it with your phone before printing many.");
+    if (i.m < 5) return head + T("Good size. Test-scan the first label.");
+    return head + T("Large and easy to scan.");
   }
 
   // Rotation field shared by all types.
@@ -30,9 +30,9 @@ const Panels = (function () {
 
   function barcodeStatus(o) {
     if (typeof Barcode === "undefined") return "";
-    if (Fill.has(o.content)) return "The content is filled in when printing. Batch print shows and checks every label first.";
+    if (Fill.has(o.content)) return T("The content is filled in when printing. Batch print shows and checks every label first.");
     const w = Barcode.warnText(o.format, o.content, o.w, o.h);
-    return w || "Barcode looks good. Test-scan the first label you print.";
+    return w || T("Barcode looks good. Test-scan the first label you print.");
   }
 
   const SCHEMAS = {
@@ -44,7 +44,7 @@ const Panels = (function () {
       { k: "bold", t: "checkbox", label: "Bold" },
       { k: "align", t: "seg", label: "Alignment", options: ALIGN },
       ROT_FIELD,
-      { t: "note", fn: () => "Drag the side squares to change the line width. Drag a corner to scale the text." },
+      { t: "note", fn: () => T("Drag the side squares to change the line width. Drag a corner to scale the text.") },
     ],
     image: [
       { k: "brightness", t: "range", label: "Brightness", min: -100, max: 100 },
@@ -72,14 +72,14 @@ const Panels = (function () {
       { k: "lockAspect", t: "checkbox", label: "Keep proportions" },
       ROT_FIELD,
       { t: "button", label: "Change icon…", on: (o) => Icons.openPicker((name, paths) => Editor.update(o.id, { iconName: name, iconPaths: paths }, "now")) },
-      { t: "note", fn: (o) => "Line icons work best at 40 dots (5 mm) or larger. Thin lines under 2 dots may fade when printed." },
+      { t: "note", fn: () => T("Line icons work best at 40 dots (5 mm) or larger. Thin lines under 2 dots may fade when printed.") },
     ],
     border: [
       { k: "style", t: "select", label: "Style", options: LINESTYLE },
       { k: "thickness", t: "number", label: "Thickness (dots)", min: 1, max: 12, step: 1 },
       { k: "radius", t: "number", label: "Corner radius (dots)", min: 0, max: 80, step: 1 },
       ROT_FIELD,
-      { t: "note", fn: () => "8 dots = 1 mm. Thin lines below 2 dots can fade on some label stock." },
+      { t: "note", fn: () => T("8 dots = 1 mm. Thin lines below 2 dots can fade on some label stock.") },
     ],
     line: [
       { k: "style", t: "select", label: "Style", options: LINESTYLE },
@@ -120,18 +120,18 @@ const Panels = (function () {
       return { el: wrap, sync: (cur) => { p.textContent = f.fn(cur); } };
     }
     if (f.t === "button") {
-      const b = mk("button", { type: "button" }, f.label);
+      const b = mk("button", { type: "button" }, T(f.label));
       b.addEventListener("click", () => f.on(Editor.get(o.id)));
       wrap.appendChild(b);
       return { el: wrap, sync: () => {} };
     }
     if (f.t === "rotation") {
-      wrap.appendChild(mk("span", { class: "dz-label" }, f.label));
+      wrap.appendChild(mk("span", { class: "dz-label" }, T(f.label)));
       const row = mk("div", { class: "dz-rot-row" });
       const minus = mk("button", { type: "button", class: "dz-rot-btn" }, "−15°");
       const inp   = mk("input",  { type: "number", id, min: 0, max: 359, step: 1 });
       const plus  = mk("button", { type: "button", class: "dz-rot-btn" }, "+15°");
-      const reset = mk("button", { type: "button", class: "dz-rot-btn" }, "Reset");
+      const reset = mk("button", { type: "button", class: "dz-rot-btn" }, T("Reset"));
       inp.style.width = "58px";
       inp.addEventListener("input", () => { const v = parseInt(inp.value, 10); if (!Number.isNaN(v)) set(((v % 360) + 360) % 360); });
       inp.addEventListener("blur",  () => { const cur = Editor.get(o.id); if (cur) inp.value = cur[f.k] || 0; });
@@ -143,10 +143,10 @@ const Panels = (function () {
       return { el: wrap, sync: (cur) => { if (document.activeElement !== inp) inp.value = cur[f.k] || 0; } };
     }
     if (f.t === "seg") {
-      wrap.appendChild(mk("span", { class: "dz-label" }, f.label));
+      wrap.appendChild(mk("span", { class: "dz-label" }, T(f.label)));
       const seg = mk("div", { class: "segmented" });
       const btns = f.options.map((opt) => {
-        const b = mk("button", { type: "button" }, opt.label);
+        const b = mk("button", { type: "button" }, T(opt.label));
         b.addEventListener("click", () => set(opt.value));
         seg.appendChild(b);
         return { b, v: opt.value };
@@ -155,7 +155,7 @@ const Panels = (function () {
       return { el: wrap, sync: (cur) => btns.forEach((x) => x.b.setAttribute("aria-pressed", String(cur[f.k] === x.v))) };
     }
 
-    const label = mk("label", { for: id }, f.label);
+    const label = mk("label", { for: id }, T(f.label));
     if (f.t === "checkbox") {
       input = mk("input", { type: "checkbox", id });
       input.addEventListener("change", () => set(input.checked));
@@ -173,7 +173,7 @@ const Panels = (function () {
       input.addEventListener("input", () => set(input.value));
     } else if (f.t === "select") {
       input = mk("select", { id });
-      f.options.forEach((opt) => input.appendChild(mk("option", { value: opt.value }, opt.label)));
+      f.options.forEach((opt) => input.appendChild(mk("option", { value: opt.value }, T(opt.label))));
       input.addEventListener("change", () => set(input.value));
     } else if (f.t === "range") {
       input = mk("input", { type: "range", id, min: f.min, max: f.max, step: 1 });
@@ -198,8 +198,8 @@ const Panels = (function () {
     const several = Editor.selection().length;
     $("dzArrange").hidden = !several;
     $("dzAlign").hidden = several < 2;
-    if (several > 1) { host.appendChild(mk("p", { class: "dz-note" }, `${several} objects selected. Drag one to move them together. Select a single object to edit it.`)); return; }
-    if (!o) { host.appendChild(mk("p", { class: "dz-note" }, "Nothing selected. Click an object on the label, or add one from the left.")); return; }
+    if (several > 1) { host.appendChild(mk("p", { class: "dz-note" }, T("%1 objects selected. Drag one to move them together. Select a single object to edit it.", several))); return; }
+    if (!o) { host.appendChild(mk("p", { class: "dz-note" }, T("Nothing selected. Click an object on the label, or add one from the left."))); return; }
     builtFor = o.id;
     (SCHEMAS[o.type] || []).forEach((f) => {
       const b = build(o, f);
@@ -227,7 +227,7 @@ const Panels = (function () {
     const ol = $("dzLayers");
     ol.innerHTML = "";
     const objs = Editor.objects();
-    if (!objs.length) { ol.appendChild(mk("li", { class: "dz-note" }, "No objects yet.")); return; }
+    if (!objs.length) { ol.appendChild(mk("li", { class: "dz-note" }, T("No objects yet."))); return; }
     for (let i = objs.length - 1; i >= 0; i--) {
       const o = objs[i];
       const li = mk("li");
@@ -238,8 +238,10 @@ const Panels = (function () {
     }
   }
 
+  function rebuild() { buildPanel(Editor.selected()); syncPanel(); renderLayers(); }
+
   function init() {
-    Editor.on("select", () => { buildPanel(Editor.selected()); syncPanel(); renderLayers(); });
+    Editor.on("select", rebuild);
     Editor.on("change", () => {
       const o = Editor.selected();
       if (o && builtFor !== o.id) buildPanel(o);
@@ -250,5 +252,5 @@ const Panels = (function () {
     renderLayers();
   }
 
-  return { init, focusText };
+  return { init, focusText, rebuild };
 })();

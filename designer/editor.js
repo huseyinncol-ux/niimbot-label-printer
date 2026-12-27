@@ -13,7 +13,7 @@ const Editor = (function () {
   const state = {
     objects: [], selection: [],                    // selection: ids of the selected objects
     get selectedId() { return this.selection.length === 1 ? this.selection[0] : null; },
-    designId: null, designName: "Untitled label", dirty: false,
+    designId: null, designName: T("Untitled label"), dirty: false,
   };
   const assets = {};     // assetId -> data URL (what gets saved)
   const sources = {};    // assetId -> decoded canvas (what gets drawn)
@@ -269,7 +269,7 @@ const Editor = (function () {
     return { id: state.designId, name: state.designName, orientation: Geo.getOrientation(), objects: clone(state.objects), assets: used };
   }
   function newDoc() {
-    state.objects = []; state.selection = []; state.designId = null; state.designName = "Untitled label"; state.dirty = false;
+    state.objects = []; state.selection = []; state.designId = null; state.designName = T("Untitled label"); state.dirty = false;
     Geo.setOrientation("landscape");
     resetHistory(); emit("change"); emit("select"); emit("meta"); emit("orientationchange");
   }
@@ -282,7 +282,7 @@ const Editor = (function () {
     state.objects = clone(doc.objects || []);
     Geo.setOrientation(doc.orientation || guessOrientation(state.objects));
     Object.assign(assets, doc.assets || {});
-    state.selection = []; state.designId = doc.id || null; state.designName = doc.name || "Untitled label"; state.dirty = false;
+    state.selection = []; state.designId = doc.id || null; state.designName = doc.name || T("Untitled label"); state.dirty = false;
     loadSources();
     resetHistory(); emit("orientationchange"); emit("change"); emit("select"); emit("meta");
   }

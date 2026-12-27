@@ -26,6 +26,8 @@ Needs **Google Chrome** (Mac, Windows, Linux, ChromeOS, Android). Safari and iPh
 - Batch printing with a counter `{n}`, or one label per row of a CSV file or a table pasted from Excel; dates `{date}` or `{date:DD MMM YYYY}` are filled in when printing (both work in text, QR codes and barcodes)
 - Templates, saved designs, logo library, export as PNG / PDF
 
+The interface is in English and Turkish. It follows your browser; the button at the top right switches.
+
 Everything is stored in your own browser. Nothing is uploaded anywhere, and fonts are included, so no other site is contacted. Use **My designs → Back up…** to save your designs and logos to a file, and **Restore…** to bring them back on any computer. Restoring never replaces what is already there.
 
 ---
@@ -89,6 +91,7 @@ All labels are checked before the first one is printed. After a stop, use **Star
 
 ```
 index.html, style.css, designer.css   page and styles
+i18n.js, lang-tr.js    language switch, Turkish texts
 shell.js     printer bar, mode switch, shared print routine
 basic.js     Basic mode
 label.js, printer.js   Basic rendering and B1 settings

@@ -142,7 +142,7 @@ const Label = (function () {
 
   function toBlob(canvas) {
     return new Promise((resolve, reject) =>
-      canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("Could not create label image."))), "image/png"));
+      canvas.toBlob((b) => (b ? resolve(b) : reject(new Error(T("Could not create label image.")))), "image/png"));
   }
 
   return {

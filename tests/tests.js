@@ -4,6 +4,7 @@
 (async () => {
   "use strict";
   const $ = (id) => document.getElementById(id);
+  Lang.set("en");                    // the tests compare English texts; not remembered
   const lines = [];
   let failed = 0;
   const copy = (o) => JSON.parse(JSON.stringify(o));
@@ -380,10 +381,12 @@
 
   /* A second copy of the app with its own pretend storage and Bluetooth printer. The real driver
    * runs against that printer, which only answers the question for its model. */
-  async function freshApp(storage) {
+  async function freshApp(storage, language) {
+    if (!language && !("labelprinter.lang" in storage)) storage["labelprinter.lang"] = "en";
     const html = await (await fetch("index.html")).text();
     const frame = document.createElement("iframe");
     frame.setPretend = (win) => {
+      if (language) Object.defineProperty(win.navigator, "language", { value: language });
       win.Storage.prototype.getItem = (k) => (k in storage ? storage[k] : null);
       win.Storage.prototype.setItem = (k, v) => { storage[k] = v; };
       const char = new win.EventTarget();
@@ -412,6 +415,50 @@
   }
   const until = async (fn) => { for (let i = 0; i < 300 && !fn(); i++) await wait(50); assert(fn(), "timed out"); };
 
+  await test("Turkish: every text in the code and the page has a translation with the same blanks", async () => {
+    const blanks = (s) => [...new Set(s.match(/%\d/g) || [])].sort().join();
+    const bad = Object.entries(LANG_TR.texts).filter(([k, v]) => !v || blanks(k) !== blanks(v)).map(([k]) => k);
+    equal(bad, []);
+    const files = [...document.scripts].map((s) => s.getAttribute("src")).filter((s) => s && !/^(vendor|tests)\//.test(s));
+    const used = new Set();
+    for (const code of await Promise.all(files.map(async (f) => (await fetch(f)).text())))
+      for (const m of code.matchAll(/\bT\(("(?:[^"\\]|\\.)*")/g)) used.add(JSON.parse(m[1]));
+    assert(used.size > 150, "found only " + used.size);
+    equal([...used].filter((k) => !(k in LANG_TR.texts)), []);
+    const icons = Object.values(await (await fetch("vendor/icons.json")).json()).flatMap((c) => Object.keys(c));
+    equal(icons.filter((n) => !LANG_TR.icons[n]), []);
+  });
+  await test("Turkish: switching translates everything and loses nothing", async () => {
+    const o = Editor.add(Objects.create("text", { text: "fi ffi Işık İĞÜŞ", font: "roboto" })); Editor.setOrientation("portrait");
+    const drawn = Editor.renderBitmap().toDataURL(), before = copy(Editor.objects()), wasDirty = Editor.state.dirty;
+    Lang.missing.clear(); Lang.set("tr");
+    try {
+      equal([document.documentElement.lang, $("dzSave").textContent, $("dzPrint").textContent, $("dzBatchPrint").textContent, $("dzName").value], ["tr", "Kaydet", "Yazdır", "Toplu baskı…", "Adsız etiket"]);
+      equal([Editor.objects(), Editor.state.dirty, Editor.selected().id], [before, wasDirty, o.id]);
+      for (const f of Objects.FONTS) { Editor.update(o.id, { font: f.id }, "now"); await document.fonts.load("20px " + f.css, "fiğ"); Objects.clearTextCache(); const a = Editor.renderBitmap().toDataURL(); Lang.set("en"); Objects.clearTextCache(); assert(a === Editor.renderBitmap().toDataURL(), "label depends on the language: " + f.id); Lang.set("tr"); }
+      for (const t of ["text", "image", "shape", "border", "line", "qr", "barcode", "icon"]) Editor.add(Objects.create(t));
+      Editor.selectAll(); $("dzNew").focus(); window.confirm = () => true;
+      document.querySelectorAll("#dzTemplateList button").forEach((b) => b.click());
+      $("dzAddIcon").click(); const search = document.querySelector(".dz-icon-search");
+      if (search) {
+        for (const [q, n] of [["KALP", "kalp"], ["heart", "kalp"], ["fincan yok", null], ["cicek yok", null]]) { search.value = q; search.dispatchEvent(new Event("input")); const c = document.querySelector(".dz-icon-cell span"); equal(c ? c.textContent : null, n); }
+        Icons.closePicker();
+      }
+      openBatch(); from("table"); type("dzBatchTable", "Ad\nx"); from("counter"); batch("5", "1", "1"); $("dzBatch").close();
+      equal(Fill.formatDate(new Date(2026, 11, 27), "DD MMM YYYY"), "27 Ara 2026");
+      equal([...Lang.missing], []);
+    } finally { Lang.set("en"); }
+    equal([$("dzSave").textContent, $("dzPrint").textContent, $("dzSizeText").textContent], ["Save", "Print", "50 × 30 mm"]);
+    assert(drawn.length > 100, "nothing drawn");
+  });
+  await test("the language follows the browser until one is chosen", async () => {
+    const storage = {}; let app = await freshApp(storage, "tr-TR");
+    equal([app.$("btnConnect").textContent, app.$("text").value, app.$("printerStatus").textContent, app.$("btnLang").textContent], ["Yazıcıya bağlan", "Etiket metni", "Yazıcı: bağlı değil", "English"]);
+    app.$("btnConnect").click(); await until(() => !app.$("btnDisconnect").disabled);
+    app.$("btnLang").click(); equal([app.$("printerStatus").textContent, app.$("btnConnect").textContent, app.$("text").value], ["Printer: connected (Niimbot B1, B1-TEST)", "Connect printer", "Label text"]);
+    app.frame.remove(); app = await freshApp(storage, "tr-TR"); equal(app.$("btnConnect").textContent, "Connect printer"); app.frame.remove();
+    app = await freshApp({}, "de-DE"); equal(app.$("btnConnect").textContent, "Connect printer"); app.frame.remove();
+  });
   await test("Basic remembers the label, but not the copies", async () => {
     const storage = {}; let app = await freshApp(storage);
     const set = (id, v) => { app.$(id).value = v; app.$(id).dispatchEvent(new Event("input")); };

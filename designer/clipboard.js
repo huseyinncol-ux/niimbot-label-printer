@@ -23,12 +23,12 @@ const Clipboard = (function () {
       let data = null;
       try { data = JSON.parse(own); } catch (_) { /* reported below */ }
       const objects = data && Store.validContent(data.objects, data.assets) ? Editor.paste(data) : [];
-      if (!objects.length) say("Nothing on the clipboard can be pasted here.", true);
+      if (!objects.length) say(T("Nothing on the clipboard can be pasted here."), true);
     } else if (text) {
-      if (text.length > MAX_TEXT) { say("That text is too long for a label.", true); return; }
+      if (text.length > MAX_TEXT) { say(T("That text is too long for a label."), true); return; }
       Editor.add(Objects.create("text", { text }));
     } else if (c.files.length) importPicture(c.files[0]);
-    else say("Nothing on the clipboard can be pasted here.", true);
+    else say(T("Nothing on the clipboard can be pasted here."), true);
   }
 
   // active(): are the keys meant for the label right now, and not for a field or a window?

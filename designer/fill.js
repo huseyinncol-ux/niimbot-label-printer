@@ -4,11 +4,10 @@
 const Fill = (function () {
   "use strict";
   const FIELDS = { text: ["text"], qr: ["content", "captionText"], barcode: ["content"] };
-  const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
   function formatDate(d, fmt) {
     const y = d.getFullYear(), mo = d.getMonth(), dd = String(d.getDate()).padStart(2,"0");
     const mm = String(mo + 1).padStart(2,"0");
-    return fmt.replace(/YYYY|MMM|MM|DD/g, (t) => ({ YYYY: y, MMM: MONTHS[mo], MM: mm, DD: dd })[t]);
+    return fmt.replace(/YYYY|MMM|MM|DD/g, (t) => ({ YYYY: y, MMM: Lang.months()[mo], MM: mm, DD: dd })[t]);
   }
 
   // vars: { n, row: Map(folded column name -> value) }, both optional. Unknown placeholders stay as they are.
@@ -57,15 +56,15 @@ const Fill = (function () {
       let error = null;
       if (o.type === "qr") {
         const s = Objects.qrInfo(o).status;
-        if (s === "empty") error = "It has no content.";
-        else if (s !== "ok") error = "Too much data to fit on the label. Shorten the text.";
+        if (s === "empty") error = T("It has no content.");
+        else if (s !== "ok") error = T("Too much data to fit on the label. Shorten the text.");
       } else if (o.type === "barcode") error = Barcode.render(o.format, o.content, o.w, o.h, o.showText).error;
       else continue;
       if (!error) {
         const b = Objects.rotatedAABB(o), P = Geo.PRINTABLE;
-        if (b.x < P.x - 1 || b.y < P.y - 1 || b.x + b.w > P.x + P.w + 1 || b.y + b.h > P.y + P.h + 1) error = "It does not fit on the label. Make it smaller or change its rotation.";
+        if (b.x < P.x - 1 || b.y < P.y - 1 || b.x + b.w > P.x + P.w + 1 || b.y + b.h > P.y + P.h + 1) error = T("It does not fit on the label. Make it smaller or change its rotation.");
       }
-      if (error) return { id: o.id, text: `${o.type === "qr" ? "QR code" : "Barcode"} "${(o.content || "").slice(0, 30)}": ${error}` };
+      if (error) return { id: o.id, text: T(o.type === "qr" ? "QR code \"%1\": %2" : "Barcode \"%1\": %2", (o.content || "").slice(0, 30), error) };
     }
     return null;
   }

@@ -54,9 +54,9 @@
     const opts = currentOptions();
     const result = Label.renderText(el.preview, opts);
     const warnings = [];
-    if (result.overflow) warnings.push("Text is too tall for the label. Reduce the font size or remove lines.");
-    if (!opts.text.trim()) warnings.push("There is no text to print.");
-    if (opts.sizePt < 7) warnings.push("Text this small may be hard to read when printed.");
+    if (result.overflow) warnings.push(T("Text is too tall for the label. Reduce the font size or remove lines."));
+    if (!opts.text.trim()) warnings.push(T("There is no text to print."));
+    if (opts.sizePt < 7) warnings.push(T("Text this small may be hard to read when printed."));
     el.warning.textContent = warnings.join(" ");
   }
 
@@ -71,6 +71,7 @@
   }
 
   function recall() {
+    el.text.value = T("Label text");
     let s = null;
     try { s = JSON.parse(localStorage.getItem(KEY)); } catch (_) { /* start fresh */ }
     if (!s || typeof s !== "object") return;
@@ -94,18 +95,18 @@
 
   function onPrint() {
     const opts = currentOptions();
-    if (!opts.text.trim()) { setMessage("There is no text to print.", true); return; }
+    if (!opts.text.trim()) { setMessage(T("There is no text to print."), true); return; }
     const copies = clampInt(el.copies.value, 1, 99, 1);
     el.copies.value = copies;
     const canvas = Label.newCanvas();
     Label.renderText(canvas, opts);
-    runPrint(canvas, copies, copies === 1 ? "Printed 1 label." : `Printed ${copies} labels.`);
+    runPrint(canvas, copies, copies === 1 ? T("Printed 1 label.") : T("Printed %1 labels.", copies));
   }
 
   function onTest() {
     const canvas = Label.newCanvas();
     Label.renderTest(canvas);
-    runPrint(canvas, 1, "Test label sent.");
+    runPrint(canvas, 1, T("Test label sent."));
   }
 
   /* ---------- wiring ---------- */
@@ -129,6 +130,10 @@
 
   Shell.setSink("basic", setMessage);
   Shell.onState(updateButtons);
+  Lang.onChange(() => {
+    if (Lang.isAny("Label text", el.text.value)) el.text.value = T("Label text");      // still the example
+    updatePreview();
+  });
 
   placeGuide();
   recall();
