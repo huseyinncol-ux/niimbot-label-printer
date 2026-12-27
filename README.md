@@ -21,6 +21,8 @@ Needs **Google Chrome** (Mac, Windows, Linux, ChromeOS, Android). Safari and iPh
 - Images and logos converted to black and white (threshold, Floyd–Steinberg, Atkinson, ordered dots)
 - Borders (solid, dashed, dotted, rounded) and divider lines
 - Snap guides, undo/redo, layers
+- Select several objects (Shift-click or draw a frame) to move, align, duplicate or delete them together
+- Copy, cut and paste, also between tabs; text and pictures from other programs can be pasted onto the label
 - Batch printing with a counter `{n}`, or one label per row of a CSV file or a table pasted from Excel; dates `{date}` or `{date:DD MMM YYYY}` are filled in when printing (both work in text, QR codes and barcodes)
 - Templates, saved designs, logo library, export as PNG / PDF
 
@@ -55,6 +57,17 @@ then open `http://localhost:8080/`.
 3. Click **Batch print… → CSV / table**, choose the file or paste the cells, and step through the preview.
 
 All labels are checked before the first one is printed. After a stop, use **Start at row** to continue.
+
+## Keyboard in the Designer (Ctrl instead of ⌘ on Windows)
+
+| Keys | |
+|---|---|
+| ⌘C, ⌘X, ⌘V, ⌘D | copy, cut, paste, duplicate |
+| ⌘A, Esc | select all, select nothing |
+| Shift-click | add to or remove from the selection |
+| Arrows, Shift+arrows | move by 1 dot, by 8 dots (1 mm) |
+| Delete | delete |
+| ⌘Z, ⇧⌘Z | undo, redo |
 
 ## Troubleshooting
 

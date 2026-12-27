@@ -10,7 +10,11 @@
 const Editor = (function () {
   "use strict";
 
-  const state = { objects: [], selectedId: null, designId: null, designName: "Untitled label", dirty: false };
+  const state = {
+    objects: [], selection: [],                    // selection: ids of the selected objects
+    get selectedId() { return this.selection.length === 1 ? this.selection[0] : null; },
+    designId: null, designName: "Untitled label", dirty: false,
+  };
   const assets = {};     // assetId -> data URL (what gets saved)
   const sources = {};    // assetId -> decoded canvas (what gets drawn)
   const handlers = {};
@@ -20,7 +24,9 @@ const Editor = (function () {
   const emit = (evt, arg) => (handlers[evt] || []).forEach((fn) => { try { fn(arg); } catch (e) { console.error(e); } });
   const snapshot = () => JSON.stringify({ orientation: Geo.getOrientation(), objects: state.objects });
   const get = (id) => state.objects.find((o) => o.id === id) || null;
-  const selected = () => get(state.selectedId);
+  const selected = () => get(state.selectedId);     // the selected object, if it is just one
+  const isSelected = (id) => state.selection.includes(id);
+  const selection = () => state.objects.filter((o) => isSelected(o.id));   // bottom to top
   const clone = (o) => JSON.parse(JSON.stringify(o));
 
   /* ---------- history ---------- */
@@ -45,7 +51,7 @@ const Editor = (function () {
     const turned = s.orientation !== Geo.getOrientation();
     Geo.setOrientation(s.orientation);
     state.objects = s.objects;
-    if (state.selectedId && !get(state.selectedId)) state.selectedId = null;
+    state.selection = state.selection.filter(get);
     loadSources();
     setDirty(true);
     if (turned) emit("orientationchange");
@@ -63,15 +69,18 @@ const Editor = (function () {
   }
 
   /* ---------- objects ---------- */
-  function select(id) {
-    if (state.selectedId === id) return;
+  function selectMany(ids) {
+    if (ids.length === state.selection.length && ids.every(isSelected)) return;
     commit();
-    state.selectedId = id;
+    state.selection = ids.slice();
     emit("select");
   }
+  function select(id) { selectMany(id ? [id] : []); }
+  function toggle(id) { selectMany(isSelected(id) ? state.selection.filter((x) => x !== id) : state.selection.concat(id)); }
+  function selectAll() { selectMany(state.objects.map((o) => o.id)); }
   function add(o) {
     state.objects.push(o);
-    state.selectedId = o.id;
+    state.selection = [o.id];
     emit("select");
     changed("now");
     return o;
@@ -83,37 +92,106 @@ const Editor = (function () {
     Objects.constrain(o);
     changed(mode === undefined ? "later" : mode);
   }
-  function remove(id) {
-    const i = state.objects.findIndex((o) => o.id === id);
-    if (i < 0) return;
-    state.objects.splice(i, 1);
-    if (state.selectedId === id) state.selectedId = null;
+  /* ---------- several objects at once ---------- */
+  // The smallest upright rectangle around the objects as they appear.
+  function bounds(list) {
+    const b = list.map(Objects.rotatedAABB);
+    const x = Math.min(...b.map((r) => r.x)), y = Math.min(...b.map((r) => r.y));
+    return { x, y, w: Math.max(...b.map((r) => r.x + r.w)) - x, h: Math.max(...b.map((r) => r.y + r.h)) - y };
+  }
+  // A shift for the whole group that keeps it on the label, so the objects keep their distances.
+  function clampShift(b, dx, dy) {
+    const P = Geo.PRINTABLE;
+    const limit = (d, lo, hi) => (lo > hi ? 0 : Math.round(Geo.clamp(d, Math.ceil(lo), Math.max(Math.ceil(lo), Math.floor(hi)))));
+    return { dx: limit(dx, P.x - b.x, P.x + P.w - b.x - b.w), dy: limit(dy, P.y - b.y, P.y + P.h - b.y - b.h) };
+  }
+  // starts: copies of the objects as they were when the movement began.
+  function moveFrom(starts, dx, dy, mode) {
+    const s = clampShift(bounds(starts), dx, dy);
+    starts.forEach((from) => {
+      const o = get(from.id);
+      if (o) { o.x = from.x + s.dx; o.y = from.y + s.dy; Objects.constrain(o); }
+    });
+    changed(mode);
+  }
+  function moveSelection(dx, dy) { if (state.selection.length) moveFrom(clone(selection()), dx, dy, "now"); }
+
+  function removeSelection() {
+    if (!state.selection.length) return;
+    state.objects = state.objects.filter((o) => !isSelected(o.id));
+    state.selection = [];
     emit("select");
     changed("now");
   }
-  function duplicate(id) {
-    const o = get(id);
-    if (!o) return;
-    const c = clone(o);
-    c.id = "o" + Date.now().toString(36) + (++counter).toString(36);
-    c.x += 10; c.y += 10;
-    Objects.constrain(c);
-    return add(c);
-  }
-  function reorder(id, how) {
-    const a = state.objects, i = a.findIndex((o) => o.id === id);
-    if (i < 0) return;
-    const [o] = a.splice(i, 1);
-    const j = how === "front" ? a.length : how === "back" ? 0 : how === "forward" ? Math.min(a.length, i + 1) : Math.max(0, i - 1);
-    a.splice(j, 0, o);
+  function reorderSelection(how) {
+    const a = state.objects, picked = selection(), rest = a.filter((o) => !isSelected(o.id));
+    if (how === "front") state.objects = rest.concat(picked);
+    else if (how === "back") state.objects = picked.concat(rest);
+    else {
+      const step = how === "forward" ? -1 : 1;           // start at the end they move towards
+      for (let i = step < 0 ? a.length - 2 : 1; i >= 0 && i < a.length; i += step) {
+        const j = i - step;
+        if (isSelected(a[i].id) && !isSelected(a[j].id)) [a[i], a[j]] = [a[j], a[i]];
+      }
+    }
     changed("now");
   }
-  function center(id, axis) {
-    const o = get(id);
-    if (!o) return;
-    const b = Objects.box(o), P = Geo.PRINTABLE;
-    update(id, axis === "h" ? { x: Math.round(P.x + (P.w - b.w) / 2) } : { y: Math.round(P.y + (P.h - b.h) / 2) }, "now");
+  function centerSelection(axis) {
+    const b = bounds(selection()), P = Geo.PRINTABLE;
+    if (axis === "h") moveSelection(P.x + (P.w - b.w) / 2 - b.x, 0); else moveSelection(0, P.y + (P.h - b.h) / 2 - b.y);
   }
+  // Line the selected objects up with each other: left, center, right, top, middle or bottom.
+  function align(how) {
+    const list = selection(), g = bounds(list);
+    list.forEach((o) => {
+      const b = Objects.rotatedAABB(o);
+      if (how === "left") o.x += g.x - b.x;
+      else if (how === "center") o.x += g.x + g.w / 2 - b.x - b.w / 2;
+      else if (how === "right") o.x += g.x + g.w - b.x - b.w;
+      else if (how === "top") o.y += g.y - b.y;
+      else if (how === "middle") o.y += g.y + g.h / 2 - b.y - b.h / 2;
+      else if (how === "bottom") o.y += g.y + g.h - b.y - b.h;
+      Objects.constrain(o);
+    });
+    changed("now");
+  }
+
+  /* ---------- copy and paste ---------- */
+  function copySelection() {
+    const objects = clone(selection()), used = {};
+    objects.forEach((o) => { if (o.type === "image" && assets[o.assetId]) used[o.assetId] = assets[o.assetId]; });
+    return objects.length ? { objects, assets: used } : null;
+  }
+  // Adds copies and selects them. They go where they were copied, or beside it if that place is taken.
+  function paste(data) {
+    const list = clone(data.objects), renamed = {};
+    if (!list.length) return [];
+    Object.entries(data.assets || {}).forEach(([id, url]) => {
+      const free = assets[id] === undefined || assets[id] === url;
+      renamed[id] = free ? id : "a" + Date.now().toString(36) + (++counter).toString(36);
+      assets[renamed[id]] = url;
+    });
+    list.forEach((o) => {
+      o.id = "o" + Date.now().toString(36) + (++counter).toString(36);
+      if (o.type === "image" && Object.prototype.hasOwnProperty.call(renamed, o.assetId)) o.assetId = renamed[o.assetId];
+      const x = o.x, y = o.y;
+      Objects.constrain(o);                               // sizes for this orientation
+      if (list.length > 1) { o.x = x; o.y = y; }          // the group is moved onto the label as a whole
+    });
+    const b = bounds(list), first = list[0];
+    const taken = (s) => state.objects.some((o) => o.type === first.type && o.x === first.x + s.dx && o.y === first.y + s.dy);
+    const shifts = [0, 10, 20, 30, 40, 50, 60, -10, -20, -30, -40, -50, -60].map((d) => clampShift(b, d, d));
+    const s = shifts.find((c) => !taken(c)) || shifts[0];
+    list.forEach((o) => { o.x += s.dx; o.y += s.dy; Objects.constrain(o); });
+    state.objects = state.objects.concat(list);
+    state.selection = list.map((o) => o.id);
+    loadSources();
+    emit("select");
+    changed("now");
+    return list;
+  }
+  function duplicateSelection() { const c = copySelection(); return c ? paste(c) : []; }
+
   function hitTest(x, y) {
     for (let i = state.objects.length - 1; i >= 0; i--) if (Objects.hit(state.objects[i], x, y)) return state.objects[i];
     return null;
@@ -191,7 +269,7 @@ const Editor = (function () {
     return { id: state.designId, name: state.designName, orientation: Geo.getOrientation(), objects: clone(state.objects), assets: used };
   }
   function newDoc() {
-    state.objects = []; state.selectedId = null; state.designId = null; state.designName = "Untitled label"; state.dirty = false;
+    state.objects = []; state.selection = []; state.designId = null; state.designName = "Untitled label"; state.dirty = false;
     Geo.setOrientation("landscape");
     resetHistory(); emit("change"); emit("select"); emit("meta"); emit("orientationchange");
   }
@@ -204,7 +282,7 @@ const Editor = (function () {
     state.objects = clone(doc.objects || []);
     Geo.setOrientation(doc.orientation || guessOrientation(state.objects));
     Object.assign(assets, doc.assets || {});
-    state.selectedId = null; state.designId = doc.id || null; state.designName = doc.name || "Untitled label"; state.dirty = false;
+    state.selection = []; state.designId = doc.id || null; state.designName = doc.name || "Untitled label"; state.dirty = false;
     loadSources();
     resetHistory(); emit("orientationchange"); emit("change"); emit("select"); emit("meta");
   }
@@ -221,7 +299,8 @@ const Editor = (function () {
   resetHistory();
 
   return {
-    state, assets, sources, on, get, selected, select, add, update, remove, duplicate, reorder, center, hitTest,
+    state, assets, sources, on, get, selected, select, isSelected, selection, selectMany, toggle, selectAll, bounds, clampShift, moveFrom,
+    moveSelection, removeSelection, reorderSelection, centerSelection, align, copySelection, paste, duplicateSelection, add, update, hitTest,
     commit, undo, redo, canUndo, canRedo, addImage, sourceAspect, loadSources,
     serialize, newDoc, loadDoc, hasUnsavedChanges, markSaved, setName, setOrientation, getOrientation,
     objects: () => state.objects, refresh: () => emit("change"), renderPaper, renderBitmap, paperCanvas,

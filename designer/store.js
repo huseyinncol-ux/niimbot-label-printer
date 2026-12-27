@@ -84,11 +84,14 @@ const Store = (function () {
       && (o.rotation == null || Number.isFinite(o.rotation))
       && (o.type !== "icon" || (Array.isArray(o.iconPaths) && o.iconPaths.every(isStr)));
   }
+  function validContent(objects, pictures) {
+    return Array.isArray(objects) && objects.every(validObject)
+      && (pictures == null || (isObj(pictures) && Object.values(pictures).every(isPicture)));
+  }
   function validDesign(d) {
     return isObj(d) && isStr(d.id) && isStr(d.name) && Number.isFinite(d.updated)
       && (d.orientation == null || d.orientation === "landscape" || d.orientation === "portrait")
-      && Array.isArray(d.objects) && d.objects.every(validObject)
-      && (d.assets == null || (isObj(d.assets) && Object.values(d.assets).every(isPicture)));
+      && validContent(d.objects, d.assets);
   }
 
   /* Adds what is in a backup and never replaces anything: a design that has changed since the
@@ -123,5 +126,5 @@ const Store = (function () {
     return r.ok ? { ok: true, designs: addedDesigns, logos: addedLogos, skipped } : r;
   }
 
-  return { exportAll, importAll, designs, getDesign, saveDesign, removeDesign, renameDesign, duplicateDesign, logos, addLogo, removeLogo };
+  return { exportAll, importAll, validContent, designs, getDesign, saveDesign, removeDesign, renameDesign, duplicateDesign, logos, addLogo, removeLogo };
 })();

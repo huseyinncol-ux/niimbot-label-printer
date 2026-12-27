@@ -1,5 +1,5 @@
 /* canvas-view.js — the label as an editable surface.
- * Handles drag/move, resize handles, and a rotation handle (circular, above selection).
+ * Handles selecting (click, Shift-click, frame), drag/move, resize handles, and a rotation handle (circular, above selection).
  * Rotation drag: computes angle between object centre and pointer in label space.
  * Resize drag: transforms screen-space delta into the object's local (unrotated) space
  *              before passing to resize.js, so resize handles work on rotated objects.
@@ -8,7 +8,7 @@ const CanvasView = (function () {
   "use strict";
   const SNAP_DISTANCE = 4;
 
-  let canvas, overlay, selBox, guideLayer, drag = null;
+  let canvas, overlay, selBox, multiLayer, guideLayer, drag = null;
 
   const pct  = (v, total) => (v / total * 100) + "%";
   const snapOn = () => { const el = document.getElementById("dzSnap"); return el ? el.checked : true; };
@@ -38,21 +38,26 @@ const CanvasView = (function () {
 
   function updateSelection() {
     const o = Editor.selected();
+    // Several objects: an outline around each, without handles.
+    multiLayer.innerHTML = "";
+    if (!o) Editor.selection().forEach((s) => outline(div("dz-sel", multiLayer), s));
     selBox.innerHTML = "";
     if (!o) { selBox.hidden = true; return; }
     selBox.hidden = false;
-    const b = Objects.box(o);
-    place(selBox, b);
-
-    // CSS rotation around the centre of the unrotated box.
-    const rot = o.rotation || 0;
-    selBox.style.transform       = rot ? `rotate(${rot}deg)` : "";
-    selBox.style.transformOrigin = "center";
+    outline(selBox, o);
 
     Resize.handlesFor(o).forEach((h) => {
       const el = div(h === "rotate" ? "dz-rotate-handle" : "dz-handle", selBox);
       el.dataset.handle = h;
     });
+  }
+
+  function outline(el, o) {
+    place(el, Objects.box(o));
+    // CSS rotation around the centre of the unrotated box.
+    const rot = o.rotation || 0;
+    el.style.transform       = rot ? `rotate(${rot}deg)` : "";
+    el.style.transformOrigin = "center";
   }
 
   function showGuides(result) {
@@ -71,9 +76,19 @@ const CanvasView = (function () {
     });
   }
 
+  // A frame picks what it touches; a border surrounds everything, so it must be framed completely.
+  function framed(o, f) {
+    const b = Objects.rotatedAABB(o);
+    if (o.type === "border") return b.x >= f.x && b.y >= f.y && b.x + b.w <= f.x + f.w && b.y + b.h <= f.y + f.h;
+    return b.x < f.x + f.w && b.x + b.w > f.x && b.y < f.y + f.h && b.y + b.h > f.y;
+  }
+
   /* ---------- mouse ---------- */
   function onDown(e) {
     if (e.button !== 0) return;
+    // Leave the field that was being edited, so that the keys now act on the label.
+    if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
+    window.getSelection().removeAllRanges();
     const pt = toDesign(e);
     const handle = e.target.dataset && e.target.dataset.handle;
     const sel = Editor.selected();
@@ -92,10 +107,19 @@ const CanvasView = (function () {
       e.preventDefault(); return;
     }
     const o = Editor.hitTest(pt.x, pt.y);
-    if (!o) { Editor.select(null); return; }
-    Editor.select(o.id);
-    drag = { mode: "move", start: JSON.parse(JSON.stringify(o)), box: Objects.box(o),
-             x0: pt.x, y0: pt.y, id: o.id, changed: false };
+    const adding = e.shiftKey || e.metaKey || e.ctrlKey;
+    if (o && adding) { Editor.toggle(o.id); e.preventDefault(); return; }
+    if (!o) {                                            // empty place: draw a selection frame
+      const before = adding ? Editor.state.selection.slice() : [];
+      Editor.selectMany(before);
+      drag = { mode: "frame", before, el: div("dz-frame", overlay), x0: pt.x, y0: pt.y, changed: false };
+      place(drag.el, { x: pt.x, y: pt.y, w: 0, h: 0 });
+    } else {
+      const inGroup = Editor.isSelected(o.id);           // a group moves together; a plain click picks one of it
+      if (!inGroup) Editor.select(o.id);
+      const starts = JSON.parse(JSON.stringify(Editor.selection()));
+      drag = { mode: "move", starts, box: Editor.bounds(starts), x0: pt.x, y0: pt.y, id: o.id, changed: false };
+    }
     overlay.setPointerCapture(e.pointerId);
     e.preventDefault();
   }
@@ -122,6 +146,14 @@ const CanvasView = (function () {
     if (!drag.changed && Math.abs(dx) + Math.abs(dy) < 1) return;
     drag.changed = true;
 
+    if (drag.mode === "frame") {
+      const f = { x: Math.min(pt.x, drag.x0), y: Math.min(pt.y, drag.y0), w: Math.abs(dx), h: Math.abs(dy) };
+      place(drag.el, f);
+      const inside = Editor.objects().filter((o) => framed(o, f)).map((o) => o.id);
+      Editor.selectMany(drag.before.concat(inside.filter((id) => !drag.before.includes(id))));
+      return;
+    }
+
     if (drag.mode === "resize") {
       // Transform the screen delta into the object's local (unrotated) space.
       const rot = drag.start.rotation || 0;
@@ -135,27 +167,24 @@ const CanvasView = (function () {
       return;
     }
 
-    // Move
-    const b = { x: Math.round(drag.box.x + dx), y: Math.round(drag.box.y + dy),
-                w: drag.box.w, h: drag.box.h };
-    let result = null;
+    // Move: the visible outline of everything that moves is what snaps.
+    let mx = Math.round(dx), my = Math.round(dy), result = null;
     if (snapOn() && !e.altKey) {
       const others = Editor.objects()
-        .filter((o) => o.id !== drag.id && o.type !== "border")
+        .filter((o) => !Editor.isSelected(o.id) && o.type !== "border")
         .map(Objects.rotatedAABB);
-      // Align what is visible: the outline of the turned object, not its unrotated box.
-      const visible = Objects.rotatedAABB(Object.assign({}, drag.start, { x: b.x, y: b.y }));
-      result = Snap.compute(visible, others, SNAP_DISTANCE);
-      b.x += result.dx; b.y += result.dy;
+      result = Snap.compute(Object.assign({}, drag.box, { x: drag.box.x + mx, y: drag.box.y + my }), others, SNAP_DISTANCE);
+      mx += result.dx; my += result.dy;
     }
-    const pos = Geo.clampPos(b, Editor.get(drag.id) && (Editor.get(drag.id).rotation || 0));
-    Editor.update(drag.id, { x: pos.x, y: pos.y }, "none");
+    Editor.moveFrom(drag.starts, mx, my, "none");
     showGuides(result);
   }
 
   function onUp(e) {
     if (!drag) return;
     const changed = drag.changed;
+    if (drag.el) drag.el.remove();
+    if (drag.mode === "move" && !changed) Editor.select(drag.id);
     drag = null;
     showGuides(null);
     try { overlay.releasePointerCapture(e.pointerId); } catch (_) { /* already released */ }
@@ -193,6 +222,7 @@ const CanvasView = (function () {
     dead.forEach((b) => place(div("dz-dead", overlay), b));
     place(div("dz-margin", overlay), Geo.PRINTABLE);
     guideLayer = div("dz-guides", overlay);
+    multiLayer = div("dz-guides", overlay);
     selBox = div("dz-sel", overlay);
     selBox.hidden = true;
   }

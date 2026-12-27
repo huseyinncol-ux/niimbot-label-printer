@@ -235,6 +235,7 @@ details > summary {
   outline: 1.5px solid #0057ff;
   pointer-events: none;
 }
+.dz-frame { position: absolute; border: 1px dashed #0057ff; background: rgba(0, 87, 255, .08); pointer-events: none; }
 .dz-handle {
   position: absolute;
   width: 8px; height: 8px;

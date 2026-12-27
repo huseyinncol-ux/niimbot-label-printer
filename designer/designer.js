@@ -207,32 +207,45 @@ const Designer = (function () {
   }
 
   /* ---------- arrange panel ---------- */
+  // Are the keys meant for the label? Not while a field is being edited or a window is open.
+  function keysForLabel() {
+    if ($("modeDesigner").hidden || document.querySelector("dialog[open], .dz-icon-overlay")) return false;
+    const a = document.activeElement;
+    return !(a && a.closest('textarea, select, input:not([type="checkbox"])'));
+  }
   function wireArrange() {
     document.querySelectorAll("[data-arrange]").forEach((btn) => btn.addEventListener("click", () => {
-      const o = Editor.selected(); if (!o) return;
+      if (!Editor.selection().length) return;
       const how = btn.dataset.arrange;
-      if (how === "delete") { Editor.remove(o.id); return; }
-      if (how === "duplicate") { Editor.duplicate(o.id); return; }
-      if (how === "centerH") { Editor.center(o.id, "h"); return; }
-      if (how === "centerV") { Editor.center(o.id, "v"); return; }
-      Editor.reorder(o.id, how);
+      if (how === "delete") Editor.removeSelection();
+      else if (how === "duplicate") Editor.duplicateSelection();
+      else if (how === "centerH") Editor.centerSelection("h");
+      else if (how === "centerV") Editor.centerSelection("v");
+      else Editor.reorderSelection(how);
     }));
+    document.querySelectorAll("[data-align-objects]").forEach((btn) => btn.addEventListener("click", () => Editor.align(btn.dataset.alignObjects)));
+
+    const arrows = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
     document.addEventListener("keydown", (e) => {
-      if ($("modeDesigner").hidden) return;
-      const o = Editor.selected();
-      if (document.querySelector("dialog[open]")) return;
-      // Keys typed into a field, or while the icon picker is open, are not meant for the label.
-      const a = document.activeElement;
-      if (a && a.closest('#dzProps, .dz-icon-overlay, textarea, select, input:not([type="checkbox"])')) return;
-      if ((e.key === "Delete" || e.key === "Backspace") && o) { e.preventDefault(); Editor.remove(o.id); return; }
-      if ((e.key === "z" || e.key === "Z") && (e.metaKey || e.ctrlKey)) { e.preventDefault(); e.shiftKey ? Editor.redo() : Editor.undo(); }
-      if (o && ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)) {
+      if (!keysForLabel()) return;
+      const some = Editor.selection().length > 0, key = e.key.toLowerCase();
+      if (e.metaKey || e.ctrlKey) {
+        if (e.altKey) return;
+        if (key === "z") { e.preventDefault(); if (e.shiftKey) Editor.redo(); else Editor.undo(); }
+        else if (key === "a") { e.preventDefault(); Editor.selectAll(); }
+        else if (key === "d" && some) { e.preventDefault(); Editor.duplicateSelection(); }
+        return;                                            // copy, cut and paste: see clipboard.js
+      }
+      if (!some) return;
+      if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); Editor.removeSelection(); }
+      else if (e.key === "Escape") Editor.select(null);
+      else if (arrows[e.key]) {
         e.preventDefault();
-        const d = e.shiftKey ? 8 : 1;
-        const { x, y } = Objects.box(o);
-        Editor.update(o.id, { x: x + (e.key === "ArrowLeft" ? -d : e.key === "ArrowRight" ? d : 0), y: y + (e.key === "ArrowUp" ? -d : e.key === "ArrowDown" ? d : 0) }, "now");
+        const step = e.shiftKey ? 8 : 1, [x, y] = arrows[e.key];
+        Editor.moveSelection(x * step, y * step);
       }
     });
+    Clipboard.init(keysForLabel, (file) => importFile(file, "image"), say);
   }
 
   /* ---------- print + export bar ---------- */

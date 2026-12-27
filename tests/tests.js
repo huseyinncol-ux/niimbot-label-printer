@@ -295,6 +295,89 @@
     f.dispatchEvent(new Event("blur")); equal(f.value, "Untitled label"); f.blur();
   });
 
+  // Pointer input on the label, in dots. Pointer capture needs a real pointer, so it is switched off.
+  $("dzOverlay").setPointerCapture = () => {};
+  const pointer = (kind, x, y, keys) => {
+    const r = $("dzOverlay").getBoundingClientRect();
+    $("dzOverlay").dispatchEvent(new PointerEvent("pointer" + kind, Object.assign({ clientX: r.left + x / Geo.PAPER_W * r.width, clientY: r.top + y / Geo.PAPER_H * r.height, button: 0, bubbles: true, cancelable: true }, keys)));
+  };
+  const drag = (x1, y1, x2, y2, keys) => { pointer("down", x1, y1, keys); pointer("move", x2, y2, keys); pointer("up", x2, y2, keys); };
+  const click = (x, y, keys) => { pointer("down", x, y, keys); pointer("up", x, y, keys); };
+  const key = (k, extra) => document.body.dispatchEvent(new KeyboardEvent("keydown", Object.assign({ key: k, bubbles: true, cancelable: true }, extra)));
+  const at = (x, y, w = 40, h = 40) => { const o = Object.assign(Objects.create("shape", { shape: "square", w, h, lockAspect: false }), { x, y }); return Editor.add(Objects.constrain(o)).id; };
+  const pos = (...ids) => ids.map((id) => [Editor.get(id).x, Editor.get(id).y]);
+  const picked = () => Editor.state.selection.slice().sort();
+  const clip = (kind, data) => {
+    const e = new ClipboardEvent(kind, { clipboardData: data || new DataTransfer(), bubbles: true, cancelable: true });
+    (document.activeElement || document.body).dispatchEvent(e); return e;
+  };
+
+  await test("selecting: click, Shift-click, frame, keys and layers", () => {
+    const a = at(40, 40), b = at(120, 40), c = at(300, 160); Editor.add(Objects.create("border"));
+    click(200, 200); equal(picked(), []);
+    click(60, 60); equal(picked(), [a]);
+    click(140, 60, { shiftKey: true }); equal(picked(), [a, b].sort());
+    equal([$("dzAlign").hidden, document.querySelectorAll(".dz-sel:not([hidden])").length, document.querySelectorAll(".dz-handle").length], [false, 2, 0]);
+    click(140, 60, { shiftKey: true }); equal(picked(), [a]);
+    drag(20, 20, 130, 100); equal(picked(), [a, b].sort());
+    drag(280, 220, 330, 190, { shiftKey: true }); equal(picked(), [a, b, c].sort());
+    equal(document.querySelectorAll(".dz-frame").length, 0);
+    click(60, 60); equal(picked(), [a]);
+    key("a", { metaKey: true }); equal(picked().length, 4); key("Escape"); equal(picked(), []);
+    const layers = document.querySelectorAll("#dzLayers button");
+    layers[1].click(); layers[2].dispatchEvent(new MouseEvent("click", { shiftKey: true, bubbles: true })); equal(picked(), [b, c].sort());
+  });
+  await test("a group moves together, keeps its distances at the edge, and undoes in one step", () => {
+    const a = at(40, 40), b = at(120, 60); at(300, 180); Editor.selectMany([a, b]); $("dzSnap").checked = false;
+    drag(60, 60, 90, 80); equal(pos(a, b), [[70, 60], [150, 80]]);
+    drag(90, 80, -200, -200); equal(pos(a, b), [[8, 8], [88, 28]]);
+    key("ArrowRight", { shiftKey: true }); equal(pos(a, b), [[16, 8], [96, 28]]);
+    key("ArrowUp"); equal(pos(a, b), [[16, 8], [96, 28]]);
+    Editor.undo(); Editor.undo(); equal(pos(a, b), [[70, 60], [150, 80]]); equal(picked(), [a, b].sort());
+    $("dzSnap").checked = true; drag(90, 80, 30, 80); equal(pos(a, b), [[10 - 2, 60], [88, 80]]);
+  });
+  await test("align, centre, order, duplicate and delete work on the group", () => {
+    const a = at(40, 40, 40, 40), b = at(120, 60, 60, 20), c = at(300, 160), order = () => Editor.objects().map((o) => o.id);
+    const press = (attr, v) => document.querySelector(`[data-${attr}="${v}"]`).click();
+    Editor.selectMany([a, b]);
+    press("align-objects", "right"); equal(pos(a, b), [[140, 40], [120, 60]]);
+    press("align-objects", "middle"); equal(pos(a, b), [[140, 40], [120, 50]]);
+    press("align-objects", "left"); press("align-objects", "bottom"); equal(pos(a, b), [[120, 40], [120, 60]]);
+    press("arrange", "centerH"); equal(pos(a, b), [[170, 40], [170, 60]]);
+    press("arrange", "forward"); equal(order(), [c, a, b]); press("arrange", "forward"); equal(order(), [c, a, b]);
+    press("arrange", "backward"); equal(order(), [a, b, c]); press("arrange", "front"); equal(order(), [c, a, b]); press("arrange", "back"); equal(order(), [a, b, c]);
+    press("arrange", "duplicate"); equal(Editor.objects().length, 5); equal(pos(...Editor.state.selection), [[180, 50], [180, 70]]);
+    key("Delete"); equal(order(), [a, b, c]); key("d", { metaKey: true }); equal(order(), [a, b, c]);
+  });
+  await test("copy, cut and paste, also into another design", () => {
+    const a = at(40, 40), t = Editor.add(Objects.create("text", { text: "Çilek" })); Editor.add(Objects.create("image", { assetId: "p1" })); Editor.assets.p1 = PNG;
+    const image = Editor.selected().id, data = new DataTransfer(); Editor.selectMany([a, t.id, image]);
+    const before = pos(a, t.id, image); assert(clip("copy", data).defaultPrevented, "not copied"); equal(data.getData("text/plain"), "Çilek");
+    clip("paste", data); equal(Editor.objects().length, 6); equal(pos(...Editor.state.selection), before.map(([x, y]) => [x + 10, y + 10]));
+    clip("paste", data); equal(pos(...Editor.state.selection), before.map(([x, y]) => [x + 20, y + 20]));
+    equal(new Set(Editor.objects().map((o) => o.id)).size, 9); Editor.undo(); equal(Editor.objects().length, 6);
+    Editor.selectMany([a, t.id]); const cut = new DataTransfer(); clip("cut", cut); equal([Editor.get(a), Editor.get(t.id)], [null, null]);
+    Editor.newDoc(); Editor.assets.p1 = PNG + "AAAA"; clip("paste", data); equal(pos(...Editor.state.selection), before);
+    const o = Editor.objects().find((x) => x.type === "image"); assert(o.assetId !== "p1", "picture was mixed up"); equal(Editor.assets[o.assetId], PNG); equal(Editor.assets.p1, PNG + "AAAA");
+    Editor.newDoc(); Editor.setOrientation("portrait"); clip("paste", data); Editor.objects().forEach((x) => assert(onLabel(x), x));
+  });
+  await test("pasting text from elsewhere, and refusing bad data", () => {
+    const give = (type, v) => { const d = new DataTransfer(); d.setData(type, v); return d; };
+    clip("paste", give("text/plain", "Vişne\r\nReçeli")); equal(Editor.selected().text, "Vişne\nReçeli");
+    const own = "application/x-label-printer";
+    ["{", "null", '{"objects":[{"type":"text"}]}', '{"objects":[],"assets":{}}', '{"objects":[{"type":"image","id":"a","assetId":"q","x":9,"y":9,"w":9,"h":9}],"assets":{"q":"https://example.com/a.png"}}'].forEach((v) => clip("paste", give(own, v)));
+    clip("paste", give("text/plain", "x".repeat(5000))); clip("paste"); equal(Editor.objects().length, 1);
+  });
+  await test("fields keep their own keys; clicking the label takes them back", () => {
+    const o = Editor.add(Objects.create("text", { text: "abc" })), field = document.querySelector("#dzProps textarea"), d = new DataTransfer();
+    field.focus();
+    if (document.activeElement !== field) return;            // the page is in the background
+    assert(!clip("copy", d).defaultPrevented && !clip("paste", d).defaultPrevented, "clipboard taken from the field");
+    field.dispatchEvent(new KeyboardEvent("keydown", { key: "Backspace", bubbles: true })); assert(Editor.get(o.id), "object deleted while typing");
+    click(200, 120); assert(document.activeElement !== field, "field still active");
+    openBatch(); key("Delete"); assert(Editor.get(o.id), "object deleted behind the window");
+  });
+
   /* A second copy of the app with its own pretend storage and Bluetooth printer. The real driver
    * runs against that printer, which only answers the question for its model. */
   async function freshApp(storage) {

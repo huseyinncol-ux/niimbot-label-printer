@@ -175,7 +175,7 @@
             Drop an image file here to add it directly.
           </div>
         </div>
-        <p id="dzHint" class="dz-hint"><span id="dzSizeText">50 &times; 30 mm</span> label. Drag objects to move them, drag the squares to resize. Drop an image file onto the label to add it. Shaded edges (1 mm) cannot be printed.</p>
+        <p id="dzHint" class="dz-hint"><span id="dzSizeText">50 &times; 30 mm</span> label. Drag objects to move them, drag the squares to resize. Shift-click or draw a frame to select several; copy and paste work as usual. Drop an image file onto the label to add it. Shaded edges (1 mm) cannot be printed.</p>
 
         <div class="dz-printbar">
           <label for="dzCopies">Copies</label>
@@ -201,6 +201,14 @@
           1. Click <b>Text</b> on the left to add a text box.<br>
           2. Click the text on the label to select it.<br>
           3. Edit its content and size here.</p>
+        </div>
+        <div id="dzAlign" class="dz-arrange" role="group" aria-label="Align selected objects" hidden>
+          <button type="button" data-align-objects="left">Align left</button>
+          <button type="button" data-align-objects="top">Align top</button>
+          <button type="button" data-align-objects="center">Align center</button>
+          <button type="button" data-align-objects="middle">Align middle</button>
+          <button type="button" data-align-objects="right">Align right</button>
+          <button type="button" data-align-objects="bottom">Align bottom</button>
         </div>
         <div id="dzArrange" class="dz-arrange" hidden>
           <button type="button" data-arrange="front">To front</button>
@@ -285,6 +293,7 @@
   <script src="designer/store.js"></script>
   <script src="designer/exporters.js"></script>
   <script src="designer/editor.js"></script>
+  <script src="designer/clipboard.js"></script>
   <script src="designer/canvas-view.js"></script>
   <script src="designer/icons.js"></script>
   <script src="designer/panels.js"></script>

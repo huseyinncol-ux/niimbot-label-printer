@@ -195,7 +195,10 @@ const Panels = (function () {
     host.innerHTML = "";
     fields = [];
     builtFor = null;
-    $("dzArrange").hidden = !o;
+    const several = Editor.selection().length;
+    $("dzArrange").hidden = !several;
+    $("dzAlign").hidden = several < 2;
+    if (several > 1) { host.appendChild(mk("p", { class: "dz-note" }, `${several} objects selected. Drag one to move them together. Select a single object to edit it.`)); return; }
     if (!o) { host.appendChild(mk("p", { class: "dz-note" }, "Nothing selected. Click an object on the label, or add one from the left.")); return; }
     builtFor = o.id;
     (SCHEMAS[o.type] || []).forEach((f) => {
@@ -228,8 +231,8 @@ const Panels = (function () {
     for (let i = objs.length - 1; i >= 0; i--) {
       const o = objs[i];
       const li = mk("li");
-      const b = mk("button", { type: "button", "aria-pressed": String(o.id === Editor.state.selectedId) }, Objects.label(o));
-      b.addEventListener("click", () => Editor.select(o.id));
+      const b = mk("button", { type: "button", "aria-pressed": String(Editor.isSelected(o.id)) }, Objects.label(o));
+      b.addEventListener("click", (e) => { if (e.shiftKey || e.metaKey || e.ctrlKey) Editor.toggle(o.id); else Editor.select(o.id); });
       li.appendChild(b);
       ol.appendChild(li);
     }
