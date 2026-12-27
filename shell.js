@@ -72,6 +72,13 @@ const Shell = (function () {
     busy = false; notify();
   }
 
+  // The printer switched off, fell asleep or went out of range. While printing, print() reports it.
+  function onLost() {
+    setStatus("not connected");
+    if (!busy) message("The printer disconnected. It may have switched off. Click Connect printer to reconnect.", true);
+    notify();
+  }
+
   /* Print a finished 384 x 240 black/white canvas.
    * opts: { copies, density, onMessage(text, isError), doneText } */
   async function print(canvas, opts) {
@@ -119,6 +126,7 @@ const Shell = (function () {
     notify();
   }
 
+  Printer.setOnLost(onLost);
   el.connect.addEventListener("click", onConnect);
   el.disconnect.addEventListener("click", onDisconnect);
   el.tabs.forEach((b) => b.addEventListener("click", () => setMode(b.dataset.mode)));

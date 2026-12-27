@@ -60,6 +60,27 @@
     el.warning.textContent = warnings.join(" ");
   }
 
+  /* ---------- remembering the label (not the copies: a stale high number wastes labels) ---------- */
+
+  const KEY = "labelprinter.basic.v1";
+
+  function remember() {
+    try {
+      localStorage.setItem(KEY, JSON.stringify({ text: el.text.value, size: el.size.value, bold: el.bold.checked, align, density: el.density.value }));
+    } catch (_) { /* storage full or blocked: printing still works */ }
+  }
+
+  function recall() {
+    let s = null;
+    try { s = JSON.parse(localStorage.getItem(KEY)); } catch (_) { /* start fresh */ }
+    if (!s || typeof s !== "object") return;
+    if (typeof s.text === "string") el.text.value = s.text;
+    el.size.value = clampInt(s.size, 5, 120, 16);
+    el.bold.checked = s.bold === true;
+    if (["left", "center", "right"].includes(s.align)) setAlign(s.align);
+    el.density.value = clampInt(s.density, 1, 5, 3);
+  }
+
   /* ---------- printing ---------- */
 
   function runPrint(canvas, copies, doneText) {
@@ -89,16 +110,18 @@
 
   /* ---------- wiring ---------- */
 
-  ["input", "change"].forEach((evt) => {
-    el.text.addEventListener(evt, updatePreview);
-    el.size.addEventListener(evt, updatePreview);
-    el.bold.addEventListener(evt, updatePreview);
-  });
+  function setAlign(to) {
+    align = to;
+    el.alignButtons.forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.align === to)));
+  }
+
+  [el.text, el.size, el.bold, el.density].forEach((field) => ["input", "change"].forEach((evt) =>
+    field.addEventListener(evt, () => { updatePreview(); remember(); })));
 
   el.alignButtons.forEach((b) => b.addEventListener("click", () => {
-    align = b.dataset.align;
-    el.alignButtons.forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+    setAlign(b.dataset.align);
     updatePreview();
+    remember();
   }));
 
   el.print.addEventListener("click", onPrint);
@@ -108,6 +131,7 @@
   Shell.onState(updateButtons);
 
   placeGuide();
+  recall();
   updatePreview();
   updateButtons();
 })();

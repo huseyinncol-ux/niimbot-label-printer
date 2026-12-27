@@ -295,6 +295,66 @@
     f.dispatchEvent(new Event("blur")); equal(f.value, "Untitled label"); f.blur();
   });
 
+  /* A second copy of the app with its own pretend storage and Bluetooth printer. The real driver
+   * runs against that printer, which only answers the question for its model. */
+  async function freshApp(storage) {
+    const html = await (await fetch("index.html")).text();
+    const frame = document.createElement("iframe");
+    frame.setPretend = (win) => {
+      win.Storage.prototype.getItem = (k) => (k in storage ? storage[k] : null);
+      win.Storage.prototype.setItem = (k, v) => { storage[k] = v; };
+      const char = new win.EventTarget();
+      Object.assign(char, {
+        properties: { write: true, writeWithoutResponse: true }, startNotifications: async () => char,
+        writeValueWithoutResponse: async (b) => {
+          const u = new Uint8Array(b.buffer || b, b.byteOffset || 0, b.byteLength);
+          if (u[2] !== 0x40 || u[4] !== 0x08) return;
+          char.value = new DataView(Uint8Array.from([0x55, 0x55, 0x48, 2, 0x10, 0x00, 0x48 ^ 2 ^ 0x10, 0xAA, 0xAA]).buffer);
+          setTimeout(() => char.dispatchEvent(new win.Event("characteristicvaluechanged")), 0);
+        },
+      });
+      const device = new win.EventTarget();
+      const drop = () => { if (device.gatt.connected) { device.gatt.connected = false; device.dispatchEvent(new win.Event("gattserverdisconnected")); } };
+      device.name = "B1-TEST";
+      device.gatt = { connected: false, disconnect: drop, connect: async () => { device.gatt.connected = true; return { getPrimaryService: async () => ({ getCharacteristic: async () => char }) }; } };
+      class Bluetooth { async requestDevice() { return device; } }
+      Object.defineProperty(win.navigator, "bluetooth", { value: new Bluetooth() });
+      win.pretend = { drop };
+    };
+    frame.srcdoc = html.replace("<head>", `<head><base href="${location.href.split("#")[0]}"><script>frameElement.setPretend(window)<\/script>`);
+    const loaded = new Promise((r) => frame.addEventListener("load", r));
+    document.body.appendChild(frame);
+    await loaded;
+    return { frame, $: (id) => frame.contentDocument.getElementById(id), drop: () => frame.contentWindow.pretend.drop() };
+  }
+  const until = async (fn) => { for (let i = 0; i < 300 && !fn(); i++) await wait(50); assert(fn(), "timed out"); };
+
+  await test("Basic remembers the label, but not the copies", async () => {
+    const storage = {}; let app = await freshApp(storage);
+    const set = (id, v) => { app.$(id).value = v; app.$(id).dispatchEvent(new Event("input")); };
+    equal(app.$("text").value, "Label text");
+    set("text", "Çilek\nReçeli"); set("size", "22"); set("density", "4"); set("copies", "50"); app.$("bold").click();
+    app.frame.contentDocument.querySelector("[data-align=left]").click();
+    const drawn = app.$("preview").toDataURL(); app.frame.remove();
+    app = await freshApp(storage);
+    equal(["text", "size", "density", "copies"].map((id) => app.$(id).value), ["Çilek\nReçeli", "22", "4", "1"]);
+    equal(app.$("bold").checked, true); assert(app.$("preview").toDataURL() === drawn, "preview differs"); app.frame.remove();
+    for (const bad of ["{", "null", '{"text":5,"size":"x","align":"up","density":99}']) {
+      app = await freshApp({ "labelprinter.basic.v1": bad }); equal([app.$("text").value, app.$("size").value], ["Label text", "16"]); app.frame.remove();
+    }
+  });
+  await test("the printer bar notices when the printer disconnects, and can reconnect", async () => {
+    const app = await freshApp({}), status = () => app.$("printerStatus").textContent;
+    const state = () => ["btnConnect", "btnDisconnect", "btnPrint"].map((id) => !app.$(id).disabled);
+    const connect = async () => { app.$("btnConnect").click(); await until(() => !app.$("btnDisconnect").disabled); };
+    await connect(); equal(status(), "Printer: connected (Niimbot B1, B1-TEST)"); equal(state(), [false, true, true]);
+    app.drop(); equal(status(), "Printer: not connected"); equal(state(), [true, false, false]);
+    assert(/disconnected/.test(app.$("message").textContent), "no message");
+    await connect(); equal(state(), [false, true, true]);
+    app.$("btnDisconnect").click(); await until(() => !app.$("btnConnect").disabled);
+    equal([status(), app.$("message").textContent], ["Printer: not connected", "Disconnected."]); app.frame.remove();
+  });
+
   Shell.print = real.print; Shell.isConnected = real.isConnected; Store.saveDesign = real.save;
   window.confirm = real.confirm;
   Editor.newDoc();

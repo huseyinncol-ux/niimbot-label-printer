@@ -26,6 +26,8 @@ const Printer = (function () {
 
   let connected = false;
   let info = null;
+  let device = null;         // the Bluetooth device in use, to notice when its link drops
+  let onLost = () => {};
 
   function userError(message) {
     const e = new Error(message);
@@ -53,12 +55,35 @@ const Printer = (function () {
     return userError(msg);
   }
 
+  /* The driver keeps its device to itself and only logs a dropped link (printer switched off or
+   * asleep, out of range). So look over its shoulder while it asks the browser for the device. */
+  function watch(next) {
+    if (device) device.removeEventListener("gattserverdisconnected", lost);
+    device = next;
+    if (device) device.addEventListener("gattserverdisconnected", lost);
+  }
+  function lost() {
+    if (!connected) return;
+    connected = false;
+    info = null;
+    onLost();
+  }
+  async function identify() {
+    const bt = navigator.bluetooth, request = bt.requestDevice;
+    try {
+      bt.requestDevice = async (options) => { const d = await request.call(bt, options); watch(d); return d; };
+    } catch (_) { /* then only the check before each print notices a lost link */ }
+    try { return await Niimbot.identify(MODEL); }
+    finally { delete bt.requestDevice; }                // back to the browser's own method
+  }
+
   async function connect() {
     if (!Niimbot.isSupported()) {
       throw userError("This browser does not support Web Bluetooth. Open this page in Google Chrome on your Mac.");
     }
     try {
-      info = await Niimbot.identify(MODEL);
+      info = await identify();
+      if (device && !device.gatt.connected) throw new Error("The printer disconnected");
       if (info && info.modelId != null && info.modelId !== B1_MODEL_ID) {
         const found = `${info.label || "unknown model"} (model id ${info.modelId})`;
         await Niimbot.disconnect();
@@ -78,8 +103,9 @@ const Printer = (function () {
   }
 
   async function disconnect() {
+    connected = false;       // first, so that this is not reported as a lost link
+    watch(null);
     try { await Niimbot.disconnect(); } catch (_) { /* ignore */ }
-    connected = false;
     info = null;
   }
 
@@ -121,5 +147,5 @@ const Printer = (function () {
     }
   }
 
-  return { connect, disconnect, isConnected, print, SIZE, MODEL };
+  return { connect, disconnect, isConnected, print, SIZE, MODEL, setOnLost: (fn) => { onLost = fn; } };
 })();

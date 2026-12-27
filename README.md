@@ -11,7 +11,7 @@ Needs **Google Chrome** (Mac, Windows, Linux, ChromeOS, Android). Safari and iPh
 
 ## Two modes
 
-**Basic** — type text, pick size, bold, alignment, copies, print. Fastest way to a label.
+**Basic** — type text, pick size, bold, alignment, copies, print. Fastest way to a label. Your last text is still there next time.
 
 **Designer** — drag-and-drop editor for 50 × 30 mm labels (landscape or portrait):
 
