@@ -156,6 +156,30 @@ const Designer = (function () {
     });
   }
 
+  /* ---------- backup file ---------- */
+  function wireBackup() {
+    $("dzBackup").addEventListener("click", () => {
+      const data = Store.exportAll();
+      if (!data.designs.length && !data.logos.length) { say("There are no saved designs or logos to back up.", true); return; }
+      Exporters.download(new Blob([JSON.stringify(data)], { type: "application/json" }), `label-backup-${formatDate(new Date(), "YYYY-MM-DD")}.json`);
+      say(`Backup file created: ${data.designs.length} designs, ${data.logos.length} logos.`
+        + (Editor.hasUnsavedChanges() ? " The open label has unsaved changes that are not in it." : ""));
+    });
+    $("dzRestore").addEventListener("click", () => $("dzFileBackup").click());
+    $("dzFileBackup").addEventListener("change", async (e) => {
+      const file = e.target.files[0]; if (!file) return;
+      let data = null;
+      try { data = JSON.parse(await file.text()); } catch (_) { /* reported by importAll */ }
+      e.target.value = "";
+      const r = Store.importAll(data);
+      if (!r.ok) { say(r.error, true); return; }
+      renderDesignList(); renderLogoList();
+      say(`Restored ${r.designs} designs and ${r.logos} logos.`
+        + (r.designs + r.logos === 0 && !r.skipped ? " Everything in the file was already here." : "")
+        + (r.skipped ? ` ${r.skipped} damaged items were left out.` : ""), r.skipped > 0);
+    });
+  }
+
   /* ---------- toolbar (undo/redo/save/new/name) ---------- */
   function updateHistory() {
     $("dzUndo").disabled = !Editor.canUndo();
@@ -219,14 +243,16 @@ const Designer = (function () {
       if (usesCounter()) { say("This label contains the counter {n}. Use Batch print… to print it.", true); return; }
       const copies = clampInt($("dzCopies").value, 1, 99, 1);
       $("dzCopies").value = copies;
-      Shell.print(renderWithSubstitutions({}), {
+      let bitmap;
+      try { bitmap = printableBitmap({}); } catch (e) { say(e.message, true); return; }
+      Shell.print(bitmap, {
         copies, density: clampInt($("dzDensity").value, 1, 5, 3),
         onMessage: say,
         doneText: copies === 1 ? "Printed 1 label." : `Printed ${copies} labels.`,
       });
     });
-    $("dzExportPng").addEventListener("click", () => Exporters.png(exportCanvas(), Editor.state.designName).catch((e) => say(e.message, true)));
-    $("dzExportPdf").addEventListener("click", () => Exporters.pdf(exportCanvas(), Editor.state.designName).catch((e) => say(e.message, true)));
+    $("dzExportPng").addEventListener("click", () => exportLabel(Exporters.png));
+    $("dzExportPdf").addEventListener("click", () => exportLabel(Exporters.pdf));
   }
 
   /* ---------- empty-canvas hint ---------- */
@@ -280,7 +306,7 @@ const Designer = (function () {
         while (Shell.isBusy() && !job.stop) await pause(200);   // a single print was started in between
         if (job.stop) break;
         say(`Printing ${n} of ${end}…`);
-        await printOne(renderWithSubstitutions({ n }));
+        await printOne(printableBitmap({ n }));
         printed++;
         if (n + step <= end) await pause(300);
       }
@@ -304,6 +330,9 @@ const Designer = (function () {
       if (Number.isNaN(step) || step < 1) { say("The step must be 1 or more.", true); return; }
       if (!Shell.isConnected()) { say("Connect the printer first.", true); return; }
       const count = Math.floor((end - start) / step) + 1;
+      // Find a bad code before wasting labels; every label is checked again when its turn comes.
+      try { [start, start + (count - 1) * step].forEach((n) => printableBitmap({ n })); }
+      catch (e) { say(e.message, true); return; }
       if (!confirm(`Print ${count} labels with counter from ${start} to ${end}?`)) return;
       runBatch(start, end, step, count);
     });
@@ -332,12 +361,37 @@ const Designer = (function () {
       return filled ? Objects.constrain(o) : o;      // a code may need another size for the new content
     });
   }
-  function renderWithSubstitutions(vars) {
-    return Render.renderBitmap(substitutedObjects(vars), { sources: Editor.sources });
+  // The first QR code or barcode that would come out unusable: { id, text }, or null.
+  function codeProblem(objects) {
+    for (const o of objects) {
+      let error = null;
+      if (o.type === "qr") {
+        const s = Objects.qrInfo(o).status;
+        if (s === "empty") error = "It has no content.";
+        else if (s !== "ok") error = "Too much data to fit on the label. Shorten the text.";
+      } else if (o.type === "barcode") error = Barcode.render(o.format, o.content, o.w, o.h, o.showText).error;
+      else continue;
+      if (!error) {
+        const b = Objects.rotatedAABB(o), P = Geo.PRINTABLE;
+        if (b.x < P.x - 1 || b.y < P.y - 1 || b.x + b.w > P.x + P.w + 1 || b.y + b.h > P.y + P.h + 1) error = "It does not fit on the label. Make it smaller or change its rotation.";
+      }
+      if (error) return { id: o.id, text: `${o.type === "qr" ? "QR code" : "Barcode"} "${(o.content || "").slice(0, 30)}": ${error}` };
+    }
+    return null;
   }
-  function exportCanvas() {
+  // The label ready to print; throws instead of returning a label with an unusable code.
+  function printableBitmap(vars) {
+    const objects = substitutedObjects(vars), p = codeProblem(objects);
+    if (p) { Editor.select(p.id); throw new Error("Not printed. " + p.text); }
+    return Render.renderBitmap(objects, { sources: Editor.sources });
+  }
+  function exportLabel(save) {
+    const objects = substitutedObjects({}), p = codeProblem(objects);
     const c = ImageProc.newCanvas(Geo.PAPER_W, Geo.PAPER_H);
-    return Render.renderPaper(c, substitutedObjects({}), { sources: Editor.sources });
+    Render.renderPaper(c, objects, { sources: Editor.sources });
+    save(c, Editor.state.designName)
+      .then(() => { if (p) say("Exported, but a code on it is not usable. " + p.text, true); })
+      .catch((e) => say(e.message, true));
   }
 
   /* ---------- date insertion ---------- */
@@ -476,6 +530,7 @@ const Designer = (function () {
     wireDateInsert();
     wireTemplates();
     wireSaveConfirm();
+    wireBackup();
     CanvasView.init();
     Panels.init();
     renderLogoList();

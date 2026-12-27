@@ -61,5 +61,67 @@ const Store = (function () {
   }
   function removeLogo(id) { return write(K_LOGOS, read(K_LOGOS).filter((l) => l.id !== id)); }
 
-  return { designs, getDesign, saveDesign, removeDesign, renameDesign, duplicateDesign, logos, addLogo, removeLogo };
+  /* ---- backup file: all designs and logos ---- */
+  const APP = "niimbot-label-printer";
+  function exportAll() {
+    return { app: APP, version: 1, exported: new Date().toISOString(), designs: read(K_DESIGNS), logos: read(K_LOGOS) };
+  }
+
+  // A backup is a file from outside, so only well-formed designs and embedded pictures are accepted.
+  const isObj = (v) => !!v && typeof v === "object" && !Array.isArray(v);
+  const isStr = (v) => typeof v === "string";
+  const isPicture = (v) => isStr(v) && /^data:image\/(png|jpeg|webp|gif);base64,/.test(v);
+  const FIELDS = {                                   // numbers and texts each type cannot do without
+    text: [["w", "fontSize"], ["text"]], image: [["w", "h"], ["assetId"]], shape: [["w", "h"], ["shape"]],
+    border: [["w", "h", "thickness", "radius"], []], line: [["length", "thickness"], ["orient"]],
+    qr: [["moduleSize", "captionSize"], ["content"]], barcode: [["w", "h"], ["format", "content"]], icon: [["w", "h"], ["iconName"]],
+  };
+  function validObject(o) {
+    if (!isObj(o) || !isStr(o.id) || !Object.prototype.hasOwnProperty.call(FIELDS, o.type)) return false;
+    const [numbers, texts] = FIELDS[o.type];
+    return ["x", "y"].concat(numbers).every((k) => Number.isFinite(o[k]) && Math.abs(o[k]) <= 1000)
+      && texts.every((k) => isStr(o[k]))
+      && (o.rotation == null || Number.isFinite(o.rotation))
+      && (o.type !== "icon" || (Array.isArray(o.iconPaths) && o.iconPaths.every(isStr)));
+  }
+  function validDesign(d) {
+    return isObj(d) && isStr(d.id) && isStr(d.name) && Number.isFinite(d.updated)
+      && (d.orientation == null || d.orientation === "landscape" || d.orientation === "portrait")
+      && Array.isArray(d.objects) && d.objects.every(validObject)
+      && (d.assets == null || (isObj(d.assets) && Object.values(d.assets).every(isPicture)));
+  }
+
+  /* Adds what is in a backup and never replaces anything: a design that has changed since the
+   * backup is added next to the current one. -> { ok, designs, logos, skipped } or { ok:false, error } */
+  function importAll(data) {
+    if (!isObj(data) || data.app !== APP || !Array.isArray(data.designs) || !Array.isArray(data.logos)) {
+      return { ok: false, error: "This is not a backup file from this label printer." };
+    }
+    if (data.version !== 1) return { ok: false, error: "This backup was made by a newer version of the label printer." };
+    const all = read(K_DESIGNS), logoList = read(K_LOGOS), before = all.slice();
+    const content = (d) => JSON.stringify([d.orientation || null, d.objects, d.assets || {}]);
+    let addedDesigns = 0, addedLogos = 0, skipped = 0;
+    data.designs.forEach((d) => {
+      if (!validDesign(d)) { skipped++; return; }
+      const rec = { id: d.id, name: d.name, updated: d.updated, created: d.created, orientation: d.orientation, objects: d.objects, assets: d.assets || {} };
+      const current = all.find((x) => x.id === d.id);
+      if (current) {
+        if (current.name === d.name && content(current) === content(d)) return;           // already here
+        rec.name = d.name + " (from backup)";
+        if (all.some((x) => x.name === rec.name && content(x) === content(d))) return;    // restored before
+        rec.id = uid("d");
+      }
+      all.push(rec); addedDesigns++;
+    });
+    data.logos.forEach((l) => {
+      if (!isObj(l) || !isPicture(l.dataUrl)) { skipped++; return; }
+      if (logoList.some((x) => x.dataUrl === l.dataUrl)) return;
+      logoList.push({ id: uid("l"), name: isStr(l.name) ? l.name : "Logo", dataUrl: l.dataUrl }); addedLogos++;
+    });
+    let r = write(K_DESIGNS, all);
+    if (r.ok) { r = write(K_LOGOS, logoList); if (!r.ok) write(K_DESIGNS, before); }      // all or nothing
+    return r.ok ? { ok: true, designs: addedDesigns, logos: addedLogos, skipped } : r;
+  }
+
+  return { exportAll, importAll, designs, getDesign, saveDesign, removeDesign, renameDesign, duplicateDesign, logos, addLogo, removeLogo };
 })();

@@ -24,7 +24,7 @@ Needs **Google Chrome** (Mac, Windows, Linux, ChromeOS, Android). Safari and iPh
 - Batch printing with a counter `{n}`; dates `{date}` or `{date:DD MMM YYYY}` are filled in when printing (both work in text, QR codes and barcodes)
 - Templates, saved designs, logo library, export as PNG / PDF
 
-Everything is stored in your own browser. Nothing is uploaded anywhere.
+Everything is stored in your own browser. Nothing is uploaded anywhere, and fonts are included, so no other site is contacted. Use **My designs → Back up…** to save your designs and logos to a file, and **Restore…** to bring them back on any computer. Restoring never replaces what is already there.
 
 ---
 
@@ -56,12 +56,12 @@ then open `http://localhost:8080/`.
 | Printer not in the list | Switch it off and on, close the phone app, enable Mac Bluetooth. |
 | "Chrome was not allowed to use Bluetooth" | System Settings → Privacy & Security → Bluetooth → allow Chrome. |
 | Icons list empty | The page must be served over http(s); opening `index.html` directly (file://) blocks loading `vendor/icons.json`. |
-| Saved designs vanished | Storage belongs to the address you used. Keep using the same address. |
+| Saved designs vanished | Storage belongs to the browser and address you used. Use the same ones, or restore a backup file. |
+| "Not printed" message | A QR code or barcode on the label is invalid or does not fit. It is selected for you; the panel on the right says why. |
 
 ## Known limits
 
 - B1 only (203 dpi, 50 × 30 mm labels). Other NIIMBOT models are untested.
-- Fonts other than the system font load from Google Fonts and need internet the first time.
 - PDF import is not built yet.
 
 ## Project layout
@@ -82,6 +82,7 @@ vendor/      third-party libraries (unmodified) and licences
 - QR codes: [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) (MIT)
 - Barcodes: [JsBarcode](https://github.com/lindell/JsBarcode) (MIT)
 - Icons: [Lucide](https://lucide.dev) (ISC)
+- Fonts: Roboto, Roboto Condensed, Oswald, Playfair Display, Dancing Script, Courier Prime (SIL OFL 1.1)
 
 Not affiliated with NIIMBOT. "NIIMBOT" is a trademark of its owner.
 

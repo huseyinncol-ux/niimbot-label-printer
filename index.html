@@ -6,9 +6,7 @@
   <title>Label Printer – NIIMBOT B1</title>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="designer.css">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@400;700&family=Oswald:wght@400;700&family=Playfair+Display:wght@400;700&family=Roboto+Condensed:wght@400;700&family=Roboto+Mono:wght@400;700&family=Roboto:wght@400;700&family=Courier+Prime:wght@400;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="vendor/fonts/fonts.css">
 </head>
 <body>
   <header>
@@ -156,6 +154,12 @@
           <summary>My designs</summary>
           <div class="dz-box">
             <div id="dzDesignList" class="dz-designs"></div>
+            <p class="dz-note">Designs and logos are kept only in this browser. Back them up to a file now and then.</p>
+            <div class="dz-design-actions">
+              <button id="dzBackup" type="button">Back up…</button>
+              <button id="dzRestore" type="button">Restore…</button>
+            </div>
+            <input id="dzFileBackup" type="file" accept=".json,application/json" hidden>
           </div>
         </details>
       </aside>

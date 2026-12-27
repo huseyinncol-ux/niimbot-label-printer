@@ -1,5 +1,6 @@
 /* tests.js — runs inside the app page (see index.html here). Nothing is printed, and nothing is
- * written to the saved designs: Shell.print and Store.saveDesign are replaced while testing. */
+ * left in the saved designs: Shell.print and Store.saveDesign are replaced while testing, and the
+ * backup tests use a stand-in for the browser's storage. */
 (async () => {
   "use strict";
   const $ = (id) => document.getElementById(id);
@@ -148,6 +149,73 @@
     try { Designer.onShow(); document.querySelector("#dzDesignList button").click(); }
     finally { Store.designs = designs; Designer.onShow(); }
     equal([asked, Editor.objects().length], [2, 1]);
+  });
+  const printClick = () => { $("dzPrint").disabled = false; $("dzPrint").click(); };
+  await test("unusable codes are not printed; good and merely risky ones are", () => {
+    let n = 0; Shell.print = () => { n++; return Promise.resolve(); };
+    const bad = [["barcode", { format: "EAN13", content: "123" }], ["barcode", { content: "" }], ["barcode", { content: "x".repeat(70) }],
+      ["qr", { content: "" }], ["qr", { content: "x".repeat(2000) }]];
+    bad.forEach(([t, p]) => {
+      Editor.newDoc(); const o = Editor.add(Objects.create(t, p)); Editor.select(null); printClick();
+      equal(n, 0); assert(/^Not printed/.test($("dzMessage").textContent), $("dzMessage").textContent); equal(Editor.state.selectedId, o.id);
+    });
+    Editor.newDoc(); const o = Editor.add(Objects.create("barcode", { content: "ABCDEFGHIJ-1234567890" }));
+    Editor.update(o.id, { rotation: 45 }, "now"); printClick(); equal(n, 0);
+    Editor.newDoc(); ["qr", "barcode"].forEach((t) => Editor.add(Objects.create(t))); printClick(); equal(n, 1);
+    Editor.setOrientation("portrait"); printClick(); equal(n, 2);
+    Editor.newDoc(); Editor.add(Objects.create("barcode", { format: "CODE39", content: "HELLO-2026" })); printClick(); equal(n, 3);
+  });
+  await test("batch print checks the codes before the first label", async () => {
+    let n = 0; Shell.print = () => { n++; return Promise.resolve(); };
+    Editor.add(Objects.create("barcode", { format: "EAN8", content: "123456{n}" }));
+    batch("8", "12", "1"); await wait(50); equal(n, 0);
+    batch("8", "9", "1"); await wait(700); equal(n, 2);
+  });
+
+  // A stand-in for localStorage, so the real saved designs are never touched.
+  function withStorage(fn) {
+    const data = {}, proto = Storage.prototype, get = proto.getItem, set = proto.setItem, box = { data, limit: Infinity };
+    proto.getItem = (k) => (k in data ? data[k] : null);
+    proto.setItem = (k, v) => { if (v.length > box.limit) throw new DOMException("full", "QuotaExceededError"); data[k] = v; };
+    try { return fn(box); } finally { proto.getItem = get; proto.setItem = set; }
+  }
+  const PNG = "data:image/png;base64,iVBORw0KGgo=";
+  const sample = () => {
+    ["text", "qr", "barcode", "icon", "shape", "line", "border"].forEach((t) => Editor.add(Objects.create(t)));
+    Editor.add(Objects.create("image", { assetId: "a1" })); Editor.assets.a1 = PNG; Editor.setOrientation("portrait");
+    return Object.assign(Editor.serialize(), { id: "d1", name: "Jam" });
+  };
+  await test("backup and restore bring everything back, once", () => withStorage((box) => {
+    real.save(sample()); Store.addLogo({ name: "L", dataUrl: PNG });
+    const saved = copy(box.data), file = JSON.parse(JSON.stringify(Store.exportAll()));
+    Object.keys(box.data).forEach((k) => delete box.data[k]);
+    equal(Store.importAll(copy(file)), { ok: true, designs: 1, logos: 1, skipped: 0 });
+    equal(Store.designs(), JSON.parse(saved["labelprinter.designs.v1"]).map((d) => Object.assign({}, { id: 0, name: 0, updated: 0, created: 0 }, d)));
+    equal(Store.importAll(copy(file)), { ok: true, designs: 0, logos: 0, skipped: 0 });
+  }));
+  await test("restore keeps a design that changed since the backup", () => withStorage(() => {
+    const doc = sample(); real.save(doc); const file = copy(Store.exportAll());
+    doc.objects = [doc.objects[0]]; real.save(doc);
+    equal(Store.importAll(copy(file)).designs, 1); equal(Store.importAll(copy(file)).designs, 0);
+    equal(Store.getDesign("d1").objects.length, 1);
+    equal(Store.designs().map((d) => d.name).sort(), ["Jam", "Jam (from backup)"]);
+  }));
+  await test("restore refuses other files, damaged items and a full storage", () => withStorage((box) => {
+    [null, [], {}, { app: "x", version: 1, designs: [], logos: [] }].forEach((d) => equal(Store.importAll(d).ok, false));
+    real.save(sample()); const file = copy(Store.exportAll()), good = file.designs[0];
+    const change = (fn) => { const d = copy(good); d.id = "bad"; fn(d); return d; };
+    file.designs = [change((d) => { d.objects[0].w = "9"; }), change((d) => { d.objects[0].type = "constructor"; }),
+      change((d) => { d.objects = null; }), change((d) => { d.assets = { a1: "https://example.com/x.png" }; }), null];
+    file.logos = [{ name: "x", dataUrl: "https://example.com/x.png" }];
+    equal(Store.importAll(file), { ok: true, designs: 0, logos: 0, skipped: 6 });
+    const before = copy(box.data), full = copy(Store.exportAll()); full.designs[0].id = "d2"; box.limit = 10;
+    equal(Store.importAll(full).ok, false); equal(box.data, before);
+  }));
+  await test("fonts come from this site, and load", async () => {
+    const list = Objects.FONTS.map((f) => /^'(.+?)'/.exec(f.css)).filter(Boolean).map((m) => m[1]);
+    for (const f of list) for (const w of [400, 700]) assert((await document.fonts.load(`${w} 20px '${f}'`, "Ağ")).length >= 2, f + " " + w);
+    const outside = performance.getEntriesByType("resource").map((r) => r.name).filter((u) => !u.startsWith(location.origin) && !/^(data|blob):/.test(u));
+    equal(outside, []);
   });
   await test("the name field can be emptied while typing", () => {
     const f = $("dzName"); f.focus(); f.value = ""; f.dispatchEvent(new Event("input"));

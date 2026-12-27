@@ -66,5 +66,5 @@ const Exporters = (function () {
     return Promise.resolve();
   }
 
-  return { png, pdf, pdfBytes, safeName };
+  return { png, pdf, pdfBytes, safeName, download };
 })();

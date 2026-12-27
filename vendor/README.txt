@@ -13,3 +13,8 @@ Renders Code128, EAN-13, EAN-8, Code39 and other 1D barcodes to a canvas element
 icons.json is a curated subset (~210 icons, path data only) of Lucide icons from
 npm package "lucide-static" 0.511.0 (ISC licence; some icons derived from Feather, MIT).
 See LICENSE-lucide.txt. https://lucide.dev
+
+
+fonts/ holds UNMODIFIED .woff2 files as served by Google Fonts (downloaded December 2026):
+Roboto, Roboto Condensed, Oswald, Playfair Display, Dancing Script and Courier Prime, all under
+the SIL Open Font License 1.1 (see fonts/OFL-*.txt). Only the file names and fonts.css are ours.
