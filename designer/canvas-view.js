@@ -203,7 +203,7 @@ const CanvasView = (function () {
     overlay.addEventListener("pointercancel",onUp);
     overlay.addEventListener("dblclick", (e) => {
       const pt = toDesign(e), o = Editor.hitTest(pt.x, pt.y);
-      if (o && o.type === "text" && typeof Panels !== "undefined") Panels.focusText();
+      if (o && o.type === "text") Panels.focusText();
     });
 
     Editor.on("change", refresh);
@@ -237,5 +237,5 @@ const CanvasView = (function () {
     buildOverlay();
   }
 
-  return { init, refresh, toDesign };
+  return { init };
 })();

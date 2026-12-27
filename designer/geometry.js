@@ -56,11 +56,6 @@ const Geo = (function () {
     };
   }
 
-  function inside(b) {
-    const P = cfg().PRINTABLE;
-    return b.x >= P.x && b.y >= P.y && b.x + b.w <= P.x + P.w && b.y + b.h <= P.y + P.h;
-  }
-
   function setOrientation(o) { _orientation = o === "portrait" ? "portrait" : "landscape"; }
   function getOrientation()   { return _orientation; }
 
@@ -72,6 +67,6 @@ const Geo = (function () {
     get HEAD_X()    { return cfg().HEAD_X; },
     get PRINTABLE() { return cfg().PRINTABLE; },
     PX_PER_MM, PX_PER_PT,
-    clamp, clampPos, inside, setOrientation, getOrientation,
+    clamp, clampPos, setOrientation, getOrientation,
   };
 })();

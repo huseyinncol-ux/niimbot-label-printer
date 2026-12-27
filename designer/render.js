@@ -31,7 +31,6 @@ const Render = (function () {
   /* Barcode cache: keyed by format|content|w|h|showText so a repaint doesn't re-render. */
   const bcCache = new Map();
   function cachedBarcode(o) {
-    if (typeof Barcode === "undefined") return null;
     const key = [o.format, o.content, o.w, o.h, o.showText ? 1 : 0].join("|");
     if (bcCache.has(key)) return bcCache.get(key);
     const r = Barcode.render(o.format, o.content, o.w, o.h, o.showText);
@@ -80,7 +79,7 @@ const Render = (function () {
         break;
       }
       case "shape": Shapes.draw(ctx, o); break;
-      case "icon": if (typeof Icons !== "undefined") Icons.render(ctx, o); break;
+      case "icon": Icons.render(ctx, o); break;
       case "border": {
         const t = o.thickness;
         setStroke(ctx, o.style, t);
@@ -163,5 +162,5 @@ const Render = (function () {
     return bmp;
   }
 
-  return { renderPaper, renderBitmap, drawObject, drawObjectCore };
+  return { renderPaper, renderBitmap };
 })();

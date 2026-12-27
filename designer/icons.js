@@ -7,7 +7,6 @@
  *   Icons.render(ctx, o)             → draws the icon into the label canvas
  *   Icons.openPicker(callback)       → shows the modal; callback(iconName, paths)
  *   Icons.closePicker()
- *   Icons.isReady()                  → boolean
  */
 const Icons = (function () {
   "use strict";
@@ -33,7 +32,6 @@ const Icons = (function () {
       console.error("Icons: could not load vendor/icons.json —", e.message);
     }
   }
-  function isReady() { return _ready; }
 
   /* ── rendering (synchronous, Path2D) ── */
   const _cache = new Map();
@@ -214,5 +212,5 @@ const Icons = (function () {
     _callback = null;
   }
 
-  return { load, isReady, render, openPicker, closePicker };
+  return { load, render, openPicker, closePicker };
 })();

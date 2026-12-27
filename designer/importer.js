@@ -83,5 +83,5 @@ const Importer = (function () {
     return c;
   }
 
-  return { fromFile, canvasFromDataUrl, TYPES };
+  return { fromFile, canvasFromDataUrl };
 })();

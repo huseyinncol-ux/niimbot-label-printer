@@ -314,14 +314,6 @@ const Designer = (function () {
   }
 
   /* ---------- date insertion ---------- */
-  const DATE_FORMATS = [
-    { label: "YYYY-MM-DD", fmt: "YYYY-MM-DD" },
-    { label: "DD-MM-YYYY", fmt: "DD-MM-YYYY" },
-    { label: "MM/DD/YYYY", fmt: "MM/DD/YYYY" },
-    { label: "DD/MM/YYYY", fmt: "DD/MM/YYYY" },
-    { label: "YYYY",       fmt: "YYYY" },
-    { label: "DD MMM YYYY",fmt: "DD MMM YYYY" },
-  ];
   function wireDateInsert() {
     $("dzDateSelect").addEventListener("change", () => {
       const fmt = $("dzDateSelect").value;

@@ -147,5 +147,5 @@ const Shell = (function () {
     setMode(location.hash === "#designer" ? "designer" : "basic");
   }
 
-  return { setSink, onState, isBusy, isConnected, message, print, start, getMode: () => mode };
+  return { setSink, onState, isBusy, isConnected, print, start };
 })();

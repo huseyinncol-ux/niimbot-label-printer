@@ -129,5 +129,5 @@ const ImageProc = (function () {
     ctx.putImageData(img, 0, 0);
   }
 
-  return { MODES, process, processCached, thresholdCanvas, newCanvas };
+  return { MODES, processCached, thresholdCanvas, newCanvas };
 })();

@@ -259,7 +259,6 @@ const Editor = (function () {
     emit("change");
     emit("select");
   }
-  function getOrientation() { return Geo.getOrientation(); }
 
   /* ---------- documents ---------- */
   function serialize() {
@@ -291,18 +290,15 @@ const Editor = (function () {
   function setName(name) { state.designName = name; setDirty(true); }
 
   /* ---------- rendering ---------- */
-  const env = () => ({ sources });
-  const renderPaper = (canvas) => Render.renderPaper(canvas, state.objects, env());
-  const renderBitmap = () => Render.renderBitmap(state.objects, env());
-  function paperCanvas() { const c = ImageProc.newCanvas(Geo.PAPER_W, Geo.PAPER_H); renderPaper(c); return c; }
+  const renderPaper = (canvas) => Render.renderPaper(canvas, state.objects, { sources });
 
   resetHistory();
 
   return {
-    state, assets, sources, on, get, selected, select, isSelected, selection, selectMany, toggle, selectAll, bounds, clampShift, moveFrom,
+    state, assets, sources, on, get, selected, select, isSelected, selection, selectMany, toggle, selectAll, bounds, moveFrom,
     moveSelection, removeSelection, reorderSelection, centerSelection, align, copySelection, paste, duplicateSelection, add, update, hitTest,
-    commit, undo, redo, canUndo, canRedo, addImage, sourceAspect, loadSources,
-    serialize, newDoc, loadDoc, hasUnsavedChanges, markSaved, setName, setOrientation, getOrientation,
-    objects: () => state.objects, refresh: () => emit("change"), renderPaper, renderBitmap, paperCanvas,
+    commit, undo, redo, canUndo, canRedo, addImage, sourceAspect,
+    serialize, newDoc, loadDoc, hasUnsavedChanges, markSaved, setName, setOrientation,
+    objects: () => state.objects, refresh: () => emit("change"), renderPaper,
   };
 })();

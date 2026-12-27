@@ -22,7 +22,6 @@ const Store = (function () {
 
   /* ---- designs ---- */
   function designs() { return read(K_DESIGNS).sort((a, b) => b.updated - a.updated); }
-  function getDesign(id) { return read(K_DESIGNS).find((d) => d.id === id) || null; }
 
   // doc: { id?, name, orientation, objects, assets }  ->  { ok, id } or { ok:false, error }
   function saveDesign(doc) {
@@ -35,12 +34,6 @@ const Store = (function () {
     return r.ok ? { ok: true, id: rec.id } : r;
   }
   function removeDesign(id) { return write(K_DESIGNS, read(K_DESIGNS).filter((d) => d.id !== id)); }
-  function renameDesign(id, name) {
-    const all = read(K_DESIGNS), d = all.find((x) => x.id === id);
-    if (!d) return { ok: false, error: T("Design not found.") };
-    d.name = name; d.updated = Date.now();
-    return write(K_DESIGNS, all);
-  }
   function duplicateDesign(id) {
     const all = read(K_DESIGNS), d = all.find((x) => x.id === id);
     if (!d) return { ok: false, error: T("Design not found.") };
@@ -127,5 +120,5 @@ const Store = (function () {
     return r.ok ? { ok: true, designs: addedDesigns, logos: addedLogos, skipped } : r;
   }
 
-  return { exportAll, importAll, validContent, designs, getDesign, saveDesign, removeDesign, renameDesign, duplicateDesign, logos, addLogo, removeLogo };
+  return { exportAll, importAll, validContent, designs, saveDesign, removeDesign, duplicateDesign, logos, addLogo, removeLogo };
 })();

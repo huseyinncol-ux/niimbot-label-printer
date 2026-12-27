@@ -29,7 +29,6 @@ const Panels = (function () {
   const ROT_FIELD = { k: "rotation", t: "rotation", label: "Rotation (°)" };
 
   function barcodeStatus(o) {
-    if (typeof Barcode === "undefined") return "";
     if (Fill.has(o.content)) return T("The content is filled in when printing. Batch print shows and checks every label first.");
     const w = Barcode.warnText(o.format, o.content, o.w, o.h);
     return w || T("Barcode looks good. Test-scan the first label you print.");
@@ -39,7 +38,7 @@ const Panels = (function () {
     text: [
       { k: "text", t: "textarea", label: "Text", rows: 3 },
       { k: "font", t: "select", label: "Font",
-        options: (typeof Objects !== "undefined" ? Objects.FONTS : []).map(f => ({ value: f.id, label: f.label })) },
+        options: Objects.FONTS.map(f => ({ value: f.id, label: f.label })) },
       { k: "fontSize", t: "number", label: "Font size (pt)", min: 4, max: 120, step: 1 },
       { k: "bold", t: "checkbox", label: "Bold" },
       { k: "align", t: "seg", label: "Alignment", options: ALIGN },
@@ -99,7 +98,7 @@ const Panels = (function () {
     ],
     barcode: [
       { k: "format", t: "select", label: "Format",
-        options: (typeof Barcode !== "undefined" ? Barcode.FORMATS : []).map((f) => ({ value: f.id, label: f.label })) },
+        options: Barcode.FORMATS.map((f) => ({ value: f.id, label: f.label })) },
       { k: "content", t: "text", label: "Content" },
       { k: "showText", t: "checkbox", label: "Show text below barcode" },
       { t: "note", fn: barcodeStatus },

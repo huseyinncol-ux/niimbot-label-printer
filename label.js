@@ -4,8 +4,6 @@
  * Everything here is drawn at exactly that size and then converted to pure
  * black/white with the same rule the printer driver uses, so the preview shows
  * what will actually come out of the printer.
- *
- * Phase 3 (PDF) will reuse Label.WIDTH / Label.HEIGHT / Label.toBlackWhite().
  */
 const Label = (function () {
   "use strict";
@@ -146,7 +144,7 @@ const Label = (function () {
   }
 
   return {
-    DPI, WIDTH, HEIGHT, PADDING, PX_PER_MM, PX_PER_PT,
-    newCanvas, renderText, renderTest, toBlackWhite, toBlob, wrapLines,
+    WIDTH, HEIGHT, PADDING,
+    newCanvas, renderText, renderTest, toBlob, wrapLines,
   };
 })();

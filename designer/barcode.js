@@ -130,5 +130,5 @@ const Barcode = (function () {
     return null;
   }
 
-  return { FORMATS, VALIDATORS, MIN_W, MIN_H, minWidth, validate, render, warnText };
+  return { FORMATS, MIN_H, minWidth, validate, render, warnText };
 })();

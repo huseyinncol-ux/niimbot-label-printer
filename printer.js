@@ -147,5 +147,5 @@ const Printer = (function () {
     }
   }
 
-  return { connect, disconnect, isConnected, print, SIZE, MODEL, setOnLost: (fn) => { onLost = fn; } };
+  return { connect, disconnect, isConnected, print, setOnLost: (fn) => { onLost = fn; } };
 })();

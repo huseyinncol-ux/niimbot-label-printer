@@ -8,6 +8,8 @@
   const lines = [];
   let failed = 0;
   const copy = (o) => JSON.parse(JSON.stringify(o));
+  const bitmap = () => Render.renderBitmap(Editor.objects(), { sources: Editor.sources });
+  const paper = () => Editor.renderPaper(ImageProc.newCanvas(Geo.PAPER_W, Geo.PAPER_H));
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   function assert(ok, detail) { if (!ok) throw new Error(typeof detail === "string" ? detail : JSON.stringify(detail)); }
   function equal(a, b) { assert(JSON.stringify(a) === JSON.stringify(b), `got ${JSON.stringify(a)}, expected ${JSON.stringify(b)}`); }
@@ -82,7 +84,7 @@
     });
   });
   await test("PDF page follows the orientation", () => {
-    const box = () => /MediaBox \[0 0 ([\d.]+) ([\d.]+)\]/.exec(new TextDecoder("latin1").decode(Exporters.pdfBytes(Editor.paperCanvas()))).slice(1);
+    const box = () => /MediaBox \[0 0 ([\d.]+) ([\d.]+)\]/.exec(new TextDecoder("latin1").decode(Exporters.pdfBytes(paper()))).slice(1);
     equal(box(), ["141.732", "85.039"]);
     Editor.setOrientation("portrait"); equal(box(), ["85.039", "141.732"]);
   });
@@ -207,7 +209,7 @@
     [[t.id, "Kaya {n} 50 TL"], [q.id, "590123412345"], [b.id, "590123412345"]].forEach(([id, v]) => {
       const o = Editor.get(id); o[o.type === "text" ? "text" : "content"] = v; Objects.constrain(o);
     });
-    assert(Editor.renderBitmap().toDataURL() === sent[1][0], "row 3 differs from the same label made by hand");
+    assert(bitmap().toDataURL() === sent[1][0], "row 3 differs from the same label made by hand");
   });
   await test("table: one bad row stops everything and is shown", async () => {
     let n = 0; Shell.print = () => { n++; return Promise.resolve(); };
@@ -270,7 +272,7 @@
     const doc = sample(); real.save(doc); const file = copy(Store.exportAll());
     doc.objects = [doc.objects[0]]; real.save(doc);
     equal(Store.importAll(copy(file)).designs, 1); equal(Store.importAll(copy(file)).designs, 0);
-    equal(Store.getDesign("d1").objects.length, 1);
+    equal(Store.designs().find((d) => d.id === "d1").objects.length, 1);
     equal(Store.designs().map((d) => d.name).sort(), ["Jam", "Jam (from backup)"]);
   }));
   await test("restore refuses other files, damaged items and a full storage", () => withStorage((box) => {
@@ -430,12 +432,12 @@
   });
   await test("Turkish: switching translates everything and loses nothing", async () => {
     const o = Editor.add(Objects.create("text", { text: "fi ffi Işık İĞÜŞ", font: "roboto" })); Editor.setOrientation("portrait");
-    const drawn = Editor.renderBitmap().toDataURL(), before = copy(Editor.objects()), wasDirty = Editor.state.dirty;
+    const drawn = bitmap().toDataURL(), before = copy(Editor.objects()), wasDirty = Editor.state.dirty;
     Lang.missing.clear(); Lang.set("tr");
     try {
       equal([document.documentElement.lang, $("dzSave").textContent, $("dzPrint").textContent, $("dzBatchPrint").textContent, $("dzName").value], ["tr", "Kaydet", "Yazdır", "Toplu baskı…", "Adsız etiket"]);
       equal([Editor.objects(), Editor.state.dirty, Editor.selected().id], [before, wasDirty, o.id]);
-      for (const f of Objects.FONTS) { Editor.update(o.id, { font: f.id }, "now"); await document.fonts.load("20px " + f.css, "fiğ"); Objects.clearTextCache(); const a = Editor.renderBitmap().toDataURL(); Lang.set("en"); Objects.clearTextCache(); assert(a === Editor.renderBitmap().toDataURL(), "label depends on the language: " + f.id); Lang.set("tr"); }
+      for (const f of Objects.FONTS) { Editor.update(o.id, { font: f.id }, "now"); await document.fonts.load("20px " + f.css, "fiğ"); Objects.clearTextCache(); const a = bitmap().toDataURL(); Lang.set("en"); Objects.clearTextCache(); assert(a === bitmap().toDataURL(), "label depends on the language: " + f.id); Lang.set("tr"); }
       for (const t of ["text", "image", "shape", "border", "line", "qr", "barcode", "icon"]) Editor.add(Objects.create(t));
       Editor.selectAll(); $("dzNew").focus(); window.confirm = () => true;
       document.querySelectorAll("#dzTemplateList button").forEach((b) => b.click());

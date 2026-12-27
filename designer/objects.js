@@ -80,7 +80,6 @@ const Objects = (function () {
         ? { x: o.x, y: o.y, w: o.length, h: o.thickness }
         : { x: o.x, y: o.y, w: o.thickness, h: o.length };
       case "qr": { const i = qrInfo(o); return { x: o.x, y: o.y, w: i.w, h: i.h }; }
-      case "barcode": return { x: o.x, y: o.y, w: o.w, h: o.h };
       default: return { x: o.x, y: o.y, w: o.w, h: o.h };
     }
   }
@@ -125,12 +124,6 @@ const Objects = (function () {
     }
     o.id = uid("o");
     return constrain(o);
-  }
-
-  /* ---- barcode box ---- */
-  function barcodeBox(o) {
-    // w and h are stored directly on the object (user-resizable rectangle).
-    return { x: o.x, y: o.y, w: o.w, h: o.h };
   }
 
   /* ---- axis-aligned bounding box of a ROTATED object (for warnings) ---- */
@@ -189,8 +182,8 @@ const Objects = (function () {
         }
         break;
       case "barcode":
-        o.w = Geo.clamp(r(o.w), (typeof Barcode !== "undefined" ? barcodeMinW(o) : 60), maxW);
-        o.h = Geo.clamp(r(o.h), (typeof Barcode !== "undefined" ? Barcode.MIN_H : 40), maxH);
+        o.w = Geo.clamp(r(o.w), barcodeMinW(o), maxW);
+        o.h = Geo.clamp(r(o.h), Barcode.MIN_H, maxH);
         break;
     }
     // Normalise rotation to 0–359 for all object types
@@ -236,5 +229,5 @@ const Objects = (function () {
     }
   }
 
-  return { FONT, FONTS, fontCss, fontString, textLayout, clearTextCache, barcodeMinW, qrInfo, box, rotatedAABB, create, constrain, hit, label, BORDER_PRESETS, MIN };
+  return { FONTS, fontString, textLayout, clearTextCache, barcodeMinW, qrInfo, box, rotatedAABB, create, constrain, hit, label, BORDER_PRESETS, MIN };
 })();
