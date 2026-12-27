@@ -91,7 +91,7 @@
       <label class="check"><input id="dzSnap" type="checkbox" checked> Snap</label>
     </div>
     <div class="dz-topbar dz-topbar2">
-      <button id="dzBatchPrint" type="button" title="Print multiple labels with an auto-incrementing counter {n}">Batch print…</button>
+      <button id="dzBatchPrint" type="button" title="Print many labels from this design: a counter {n}, or one label per row of a table">Batch print…</button>
       <label for="dzDateSelect" style="font-weight:bold;font-size:13px;">Insert date:</label>
       <select id="dzDateSelect">
         <option value="">— choose format —</option>
@@ -218,6 +218,47 @@
     </div>
   </div>
 
+  <dialog id="dzBatch" class="dz-batch" aria-labelledby="dzBatchTitle">
+    <div class="dz-icon-header">
+      <span id="dzBatchTitle">Batch print</span>
+      <button id="dzBatchClose" type="button" class="dz-icon-close" aria-label="Close">✕</button>
+    </div>
+    <div class="dz-batch-body">
+      <div class="dz-batch-form">
+        <div class="segmented" role="group" aria-label="Fill labels from">
+          <button type="button" data-batch-source="counter" aria-pressed="true">Counter</button>
+          <button type="button" data-batch-source="table" aria-pressed="false">CSV / table</button>
+        </div>
+        <div id="dzBatchCounter">
+          <p class="dz-note">Put <b>{n}</b> in a text, QR code or barcode. It becomes the number.</p>
+          <div class="dz-batch-row"><label for="dzBatchStart">First number</label><input id="dzBatchStart" type="number" step="1" value="1"></div>
+          <div class="dz-batch-row"><label for="dzBatchEnd">Last number</label><input id="dzBatchEnd" type="number" step="1" value="10"></div>
+          <div class="dz-batch-row"><label for="dzBatchStep">Step</label><input id="dzBatchStep" type="number" min="1" step="1" value="1"></div>
+        </div>
+        <div id="dzBatchTableBox" hidden>
+          <p class="dz-note">One label per row. The first row holds the column names; put a name in braces on the label, for example <b>{Price}</b>.</p>
+          <button id="dzBatchChoose" type="button">Choose CSV file…</button>
+          <input id="dzBatchFile" type="file" accept=".csv,.tsv,.txt,text/csv" hidden>
+          <label for="dzBatchTable">or paste cells from Excel or Google Sheets</label>
+          <textarea id="dzBatchTable" rows="7" spellcheck="false" wrap="off" placeholder="Name;Price;Barcode"></textarea>
+          <p id="dzBatchColumns" class="dz-note"></p>
+          <div class="dz-batch-row"><label for="dzBatchFirst">Start at row</label><input id="dzBatchFirst" type="number" min="2" step="1" placeholder="2"></div>
+        </div>
+        <div class="dz-batch-row"><label for="dzBatchCopies">Copies of each</label><input id="dzBatchCopies" type="number" min="1" max="99" step="1" value="1"></div>
+      </div>
+      <div class="dz-batch-view">
+        <div class="dz-batch-paper"><canvas id="dzBatchPreview" width="400" height="240"></canvas></div>
+        <div class="dz-batch-nav">
+          <button id="dzBatchPrev" type="button" aria-label="Previous label">◀</button>
+          <span id="dzBatchPos" aria-live="polite"></span>
+          <button id="dzBatchNext" type="button" aria-label="Next label">▶</button>
+        </div>
+        <p id="dzBatchMessage" class="dz-message" role="status" aria-live="polite"></p>
+        <button id="dzBatchGo" type="button" class="primary" disabled>Print</button>
+      </div>
+    </div>
+  </dialog>
+
   <!-- shared printer driver and Basic Mode -->
   <script src="vendor/niimbot.js"></script>
   <script src="label.js"></script>
@@ -235,6 +276,8 @@
   <script src="designer/qr.js"></script>
   <script src="designer/barcode.js"></script>
   <script src="designer/objects.js"></script>
+  <script src="designer/csv.js"></script>
+  <script src="designer/fill.js"></script>
   <script src="designer/render.js"></script>
   <script src="designer/resize.js"></script>
   <script src="designer/snap.js"></script>
@@ -245,6 +288,7 @@
   <script src="designer/canvas-view.js"></script>
   <script src="designer/icons.js"></script>
   <script src="designer/panels.js"></script>
+  <script src="designer/batch.js"></script>
   <script src="designer/designer.js"></script>
 
   <script src="boot.js"></script>

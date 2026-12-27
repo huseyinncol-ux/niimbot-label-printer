@@ -161,7 +161,7 @@ const Designer = (function () {
     $("dzBackup").addEventListener("click", () => {
       const data = Store.exportAll();
       if (!data.designs.length && !data.logos.length) { say("There are no saved designs or logos to back up.", true); return; }
-      Exporters.download(new Blob([JSON.stringify(data)], { type: "application/json" }), `label-backup-${formatDate(new Date(), "YYYY-MM-DD")}.json`);
+      Exporters.download(new Blob([JSON.stringify(data)], { type: "application/json" }), `label-backup-${Fill.formatDate(new Date(), "YYYY-MM-DD")}.json`);
       say(`Backup file created: ${data.designs.length} designs, ${data.logos.length} logos.`
         + (Editor.hasUnsavedChanges() ? " The open label has unsaved changes that are not in it." : ""));
     });
@@ -220,6 +220,7 @@ const Designer = (function () {
     document.addEventListener("keydown", (e) => {
       if ($("modeDesigner").hidden) return;
       const o = Editor.selected();
+      if (document.querySelector("dialog[open]")) return;
       // Keys typed into a field, or while the icon picker is open, are not meant for the label.
       const a = document.activeElement;
       if (a && a.closest('#dzProps, .dz-icon-overlay, textarea, select, input:not([type="checkbox"])')) return;
@@ -240,7 +241,9 @@ const Designer = (function () {
     Shell.onState(updatePrintButton);
     Shell.setSink("designer", say);
     $("dzPrint").addEventListener("click", () => {
-      if (usesCounter()) { say("This label contains the counter {n}. Use Batch print… to print it.", true); return; }
+      const names = Fill.names(Editor.objects()).filter((n) => n !== "date");
+      if (names.includes("n")) { say("This label contains the counter {n}. Use Batch print… to print it.", true); return; }
+      if (names.length && !confirm(`Only Batch print fills in ${names.map((n) => `{${n}}`).join(", ")}. Print the label as it is?`)) return;
       const copies = clampInt($("dzCopies").value, 1, 99, 1);
       $("dzCopies").value = copies;
       let bitmap;
@@ -281,112 +284,15 @@ const Designer = (function () {
     });
   }
 
-  /* ---------- batch print ---------- */
-  let batch = null;          // { stop } while a batch is running
-  const pause = (ms) => new Promise((r) => setTimeout(r, ms));
-
-  function printOne(canvas) {
-    return new Promise((resolve, reject) => {
-      Shell.print(canvas, {
-        copies: 1,
-        density: clampInt($("dzDensity").value, 1, 5, 3),
-        onMessage: (msg, err) => { if (err) reject(new Error(msg)); },
-        doneText: "",
-      }).then(resolve, reject);
-    });
-  }
-
-  async function runBatch(start, end, step, count) {
-    const btn = $("dzBatchPrint"), original = btn.textContent;
-    const job = batch = { stop: false };
-    let printed = 0;
-    btn.textContent = "Stop batch";
-    try {
-      for (let n = start; n <= end; n += step) {
-        while (Shell.isBusy() && !job.stop) await pause(200);   // a single print was started in between
-        if (job.stop) break;
-        say(`Printing ${n} of ${end}…`);
-        await printOne(printableBitmap({ n }));
-        printed++;
-        if (n + step <= end) await pause(300);
-      }
-      say(job.stop ? `Stopped. Printed ${printed} of ${count} labels.` : `Done. Printed ${printed} labels.`);
-    } catch (e) {
-      say(`${e.message} (${printed} of ${count} labels were printed.)`, true);
-    } finally {
-      batch = null;
-      btn.textContent = original;
-    }
-  }
-
-  function wireBatchPrint() {
-    $("dzBatchPrint").addEventListener("click", () => {
-      if (batch) { batch.stop = true; say("Stopping after the current label…"); return; }
-      const ask = (question, def) => { const v = prompt(question, def); return v === null ? null : parseInt(v, 10); };
-      const start = ask("Start number:", "1"); if (start === null) return;
-      const end = ask("End number:", "10"); if (end === null) return;
-      const step = ask("Step (usually 1):", "1"); if (step === null) return;
-      if (Number.isNaN(start) || Number.isNaN(end) || end < start) { say("Invalid range.", true); return; }
-      if (Number.isNaN(step) || step < 1) { say("The step must be 1 or more.", true); return; }
-      if (!Shell.isConnected()) { say("Connect the printer first.", true); return; }
-      const count = Math.floor((end - start) / step) + 1;
-      // Find a bad code before wasting labels; every label is checked again when its turn comes.
-      try { [start, start + (count - 1) * step].forEach((n) => printableBitmap({ n })); }
-      catch (e) { say(e.message, true); return; }
-      if (!confirm(`Print ${count} labels with counter from ${start} to ${end}?`)) return;
-      runBatch(start, end, step, count);
-    });
-  }
-
-  /* ---------- placeholders: {n}, {date}, {date:FORMAT} ---------- */
-  const PLACEHOLDER_FIELDS = { text: ["text"], qr: ["content", "captionText"], barcode: ["content"] };
-
-  function fillIn(text, vars) {
-    const now = new Date();
-    if (vars.n != null) text = text.replace(/\{n\}/g, String(vars.n));
-    return text.replace(/\{date(?::([^}]+))?\}/g, (_, fmt) => formatDate(now, fmt || "YYYY-MM-DD"));
-  }
-  function usesCounter() {
-    return Editor.objects().some((o) => (PLACEHOLDER_FIELDS[o.type] || []).some((k) => /\{n\}/.test(o[k] || "")));
-  }
-  // Copies of the objects with the placeholders filled in; the design itself is not changed.
-  function substitutedObjects(vars) {
-    return Editor.objects().map((orig) => {
-      const o = JSON.parse(JSON.stringify(orig));
-      let filled = false;
-      (PLACEHOLDER_FIELDS[o.type] || []).forEach((k) => {
-        const v = fillIn(o[k] || "", vars);
-        if (v !== (o[k] || "")) { o[k] = v; filled = true; }
-      });
-      return filled ? Objects.constrain(o) : o;      // a code may need another size for the new content
-    });
-  }
-  // The first QR code or barcode that would come out unusable: { id, text }, or null.
-  function codeProblem(objects) {
-    for (const o of objects) {
-      let error = null;
-      if (o.type === "qr") {
-        const s = Objects.qrInfo(o).status;
-        if (s === "empty") error = "It has no content.";
-        else if (s !== "ok") error = "Too much data to fit on the label. Shorten the text.";
-      } else if (o.type === "barcode") error = Barcode.render(o.format, o.content, o.w, o.h, o.showText).error;
-      else continue;
-      if (!error) {
-        const b = Objects.rotatedAABB(o), P = Geo.PRINTABLE;
-        if (b.x < P.x - 1 || b.y < P.y - 1 || b.x + b.w > P.x + P.w + 1 || b.y + b.h > P.y + P.h + 1) error = "It does not fit on the label. Make it smaller or change its rotation.";
-      }
-      if (error) return { id: o.id, text: `${o.type === "qr" ? "QR code" : "Barcode"} "${(o.content || "").slice(0, 30)}": ${error}` };
-    }
-    return null;
-  }
+  /* ---------- printing and exporting this label ---------- */
   // The label ready to print; throws instead of returning a label with an unusable code.
   function printableBitmap(vars) {
-    const objects = substitutedObjects(vars), p = codeProblem(objects);
+    const objects = Fill.objects(Editor.objects(), vars), p = Fill.codeProblem(objects);
     if (p) { Editor.select(p.id); throw new Error("Not printed. " + p.text); }
     return Render.renderBitmap(objects, { sources: Editor.sources });
   }
   function exportLabel(save) {
-    const objects = substitutedObjects({}), p = codeProblem(objects);
+    const objects = Fill.objects(Editor.objects(), {}), p = Fill.codeProblem(objects);
     const c = ImageProc.newCanvas(Geo.PAPER_W, Geo.PAPER_H);
     Render.renderPaper(c, objects, { sources: Editor.sources });
     save(c, Editor.state.designName)
@@ -403,19 +309,13 @@ const Designer = (function () {
     { label: "YYYY",       fmt: "YYYY" },
     { label: "DD MMM YYYY",fmt: "DD MMM YYYY" },
   ];
-  const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
-  function formatDate(d, fmt) {
-    const y = d.getFullYear(), mo = d.getMonth(), dd = String(d.getDate()).padStart(2,"0");
-    const mm = String(mo + 1).padStart(2,"0");
-    return fmt.replace(/YYYY|MMM|MM|DD/g, (t) => ({ YYYY: y, MMM: MONTHS[mo], MM: mm, DD: dd })[t]);
-  }
   function wireDateInsert() {
     $("dzDateSelect").addEventListener("change", () => {
       const fmt = $("dzDateSelect").value;
       if (!fmt) return;
       $("dzDateSelect").value = "";                  // so the same format can be chosen again
       const sel = Editor.selected();
-      const dateStr = formatDate(new Date(), fmt);
+      const dateStr = Fill.formatDate(new Date(), fmt);
       if (sel && sel.type === "text") {
         Editor.update(sel.id, { text: (sel.text ? sel.text + "\n" : "") + dateStr }, "now");
       } else {
@@ -526,7 +426,7 @@ const Designer = (function () {
     wireMeta();
     wireArrange();
     wireOrientation();
-    wireBatchPrint();
+    Batch.init(say);
     wireDateInsert();
     wireTemplates();
     wireSaveConfirm();

@@ -21,7 +21,7 @@ Needs **Google Chrome** (Mac, Windows, Linux, ChromeOS, Android). Safari and iPh
 - Images and logos converted to black and white (threshold, Floyd–Steinberg, Atkinson, ordered dots)
 - Borders (solid, dashed, dotted, rounded) and divider lines
 - Snap guides, undo/redo, layers
-- Batch printing with a counter `{n}`; dates `{date}` or `{date:DD MMM YYYY}` are filled in when printing (both work in text, QR codes and barcodes)
+- Batch printing with a counter `{n}`, or one label per row of a CSV file or a table pasted from Excel; dates `{date}` or `{date:DD MMM YYYY}` are filled in when printing (both work in text, QR codes and barcodes)
 - Templates, saved designs, logo library, export as PNG / PDF
 
 Everything is stored in your own browser. Nothing is uploaded anywhere, and fonts are included, so no other site is contacted. Use **My designs → Back up…** to save your designs and logos to a file, and **Restore…** to bring them back on any computer. Restoring never replaces what is already there.
@@ -47,6 +47,14 @@ then open `http://localhost:8080/`.
 2. Close the NIIMBOT app on your phone (the printer accepts only one Bluetooth connection).
 3. Click **Connect printer**, choose the device starting with `B1`.
 4. In Basic mode click **Print test label** and check the ruler marks are 10 mm apart.
+
+## Printing from a list
+
+1. Save your list as CSV, or copy the cells in Excel or Google Sheets. The first row must hold the column names, for example `Name;Price;Barcode`.
+2. On the label, put a column name in braces where its value belongs: `{Name}`, `{Price}`. This works in texts, QR codes and barcodes.
+3. Click **Batch print… → CSV / table**, choose the file or paste the cells, and step through the preview.
+
+All labels are checked before the first one is printed. After a stop, use **Start at row** to continue.
 
 ## Troubleshooting
 

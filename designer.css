@@ -385,3 +385,21 @@ details > summary {
 }
 .dz-icon-cell:hover { border-color: #000; background: #f4f4f4; }
 .dz-icon-cell span { font-size: 10px; color: #444; text-align: center; line-height: 1.15; word-break: break-word; }
+
+/* ---------- batch print window ---------- */
+.dz-batch { width: min(820px, 94vw); max-height: 92vh; padding: 0; border: 1px solid #000; color: #000; background: #fff; }
+.dz-batch::backdrop { background: rgba(0,0,0,.45); }
+.dz-batch-body { display: grid; grid-template-columns: 300px 1fr; gap: 24px; padding: 16px; }
+@media (max-width: 700px) { .dz-batch-body { grid-template-columns: 1fr; } }
+.dz-batch-form label { font-size: 13px; }
+.dz-batch-form textarea { font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace; margin-top: 4px; }
+#dzBatchTableBox > button { margin: 6px 0 10px; }
+#dzBatchTableBox > label { display: block; }
+#dzBatchColumns { overflow-wrap: anywhere; }
+.dz-batch-row { display: flex; align-items: center; justify-content: space-between; margin-top: 8px; }
+.dz-batch-row input { width: 100px; }
+.dz-batch-view { min-width: 0; }
+.dz-batch-paper { background: #f0f0f0; border: 1px solid #ccc; padding: 12px; text-align: center; }
+.dz-batch-paper canvas { display: inline-block; max-width: 100%; max-height: 320px; border: 1px solid #aaa; background: #fff; image-rendering: pixelated; vertical-align: top; }
+.dz-batch-nav { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 10px 0; font-size: 13px; }
+#dzBatchMessage:not(:empty) { margin-bottom: 12px; }

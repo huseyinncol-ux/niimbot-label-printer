@@ -3,12 +3,12 @@
  * Supported formats and their constraints on a 50 × 30 mm label:
  *   CODE128   Any printable ASCII. Auto-selects the densest sub-set.
  *             Min readable bar width at 203 dpi ≈ 2 dots (0.25 mm). Very flexible size.
- *   EAN13     Exactly 12 digits; the 13th (check digit) is computed automatically.
+ *   EAN13     12 digits; the 13th (check digit) is computed, or checked if it is given.
  *             Standard width at 203 dpi: ~300 px. Minimum scannable: ~200 px wide.
- *   EAN8      Exactly 7 digits; check digit auto-computed.
+ *   EAN8      7 digits; check digit computed, or checked if it is given.
  *             Fits well on a 50 mm label: ~160 px wide at minimum module size.
  *   CODE39    Uppercase A-Z, 0-9, space, $%+-./ Characters. Wider than Code128.
- *   UPC       Exactly 11 digits; check digit auto-computed.
+ *   UPC       11 digits; check digit computed, or checked if it is given.
  *
  * The minimum height rule: the standard recommends height ≥ 15% of the total barcode
  * width, with a minimum of 6.35 mm. At 203 dpi that is at least 51 dots.
@@ -19,19 +19,19 @@ const Barcode = (function () {
 
   const FORMATS = [
     { id: "CODE128", label: "Code 128 (text / numbers)", example: "HELLO-2026" },
-    { id: "EAN13",   label: "EAN-13 (product, 12 digits)", example: "590123412345" },
-    { id: "EAN8",    label: "EAN-8 (small product, 7 digits)", example: "1234567" },
+    { id: "EAN13",   label: "EAN-13 (product, 12 or 13 digits)", example: "590123412345" },
+    { id: "EAN8",    label: "EAN-8 (small product, 7 or 8 digits)", example: "1234567" },
     { id: "CODE39",  label: "Code 39 (uppercase / numbers)", example: "HELLO-2026" },
-    { id: "UPC",     label: "UPC-A (North America, 11 digits)", example: "03600029145" },
+    { id: "UPC",     label: "UPC-A (North America, 11 or 12 digits)", example: "03600029145" },
   ];
 
   // Characters allowed by each format.
   const VALIDATORS = {
     CODE128: { test: (s) => s.length > 0 && /^[\x20-\x7E]+$/.test(s), hint: "Any printable text" },
-    EAN13:   { test: (s) => /^\d{12}$/.test(s), hint: "Exactly 12 digits (check digit is added automatically)" },
-    EAN8:    { test: (s) => /^\d{7}$/.test(s),  hint: "Exactly 7 digits (check digit is added automatically)" },
+    EAN13:   { test: (s) => /^\d{12,13}$/.test(s), hint: "12 digits (the check digit is added), or all 13" },
+    EAN8:    { test: (s) => /^\d{7,8}$/.test(s),  hint: "7 digits (the check digit is added), or all 8" },
     CODE39:  { test: (s) => s.length > 0 && /^[A-Z0-9 $%+\-.\/]+$/.test(s), hint: "Uppercase A–Z, digits 0–9 and  $%+-./" },
-    UPC:     { test: (s) => /^\d{11}$/.test(s), hint: "Exactly 11 digits (check digit is added automatically)" },
+    UPC:     { test: (s) => /^\d{11,12}$/.test(s), hint: "11 digits (the check digit is added), or all 12" },
   };
 
   const MIN_H = 40;      // dots
@@ -44,10 +44,19 @@ const Barcode = (function () {
   const TEXT_H = 18;     // dots reserved for the text line
   const TOO_LONG = "Too much data for a barcode this wide, so it will not be printed. Make it wider, shorten the content, or use a QR code.";
 
+  // Product codes may be entered with or without their check digit. Full length including it:
+  const GTIN = { EAN13: 13, EAN8: 8, UPC: 12 };
+  function checkDigitOk(s) {
+    let sum = 0;
+    for (let i = s.length - 2, w = 3; i >= 0; i--, w = 4 - w) sum += w * s[i];
+    return (10 - sum % 10) % 10 === +s[s.length - 1];
+  }
+
   function validate(format, content) {
     const v = VALIDATORS[format];
     if (!v) return { ok: false, error: "Unknown format." };
     if (!content) return { ok: false, error: "Enter a value to encode." };
+    if (GTIN[format] === content.length && /^\d+$/.test(content) && !checkDigitOk(content)) return { ok: false, error: "The last digit (check digit) is wrong. Check the number, or leave the last digit out." };
     if (!v.test(content)) return { ok: false, error: "Invalid content. " + v.hint + "." };
     return { ok: true };
   }

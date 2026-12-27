@@ -30,6 +30,7 @@ const Panels = (function () {
 
   function barcodeStatus(o) {
     if (typeof Barcode === "undefined") return "";
+    if (Fill.has(o.content)) return "The content is filled in when printing. Batch print shows and checks every label first.";
     const w = Barcode.warnText(o.format, o.content, o.w, o.h);
     return w || "Barcode looks good. Test-scan the first label you print.";
   }

@@ -11,6 +11,7 @@
   function assert(ok, detail) { if (!ok) throw new Error(typeof detail === "string" ? detail : JSON.stringify(detail)); }
   function equal(a, b) { assert(JSON.stringify(a) === JSON.stringify(b), `got ${JSON.stringify(a)}, expected ${JSON.stringify(b)}`); }
   async function test(name, fn) {
+    if ($("dzBatch").open) $("dzBatch").close();
     Editor.newDoc();
     try { await fn(); lines.push("PASS  " + name); }
     catch (e) { failed++; lines.push("FAIL  " + name + " — " + e.message); }
@@ -25,7 +26,7 @@
     return [b.x + b.w / 2 + x * Math.cos(r) - y * Math.sin(r), b.y + b.h / 2 + x * Math.sin(r) + y * Math.cos(r)];
   };
 
-  const real = { print: Shell.print, isConnected: Shell.isConnected, save: Store.saveDesign, confirm: window.confirm, prompt: window.prompt };
+  const real = { print: Shell.print, isConnected: Shell.isConnected, save: Store.saveDesign, confirm: window.confirm };
   Shell.isConnected = () => true;
 
   await test("landscape → portrait → landscape restores the design", () => {
@@ -113,7 +114,14 @@
     equal(sent.length, 2);
   });
 
-  const batch = (...answers) => { window.prompt = () => answers.shift(); window.confirm = () => true; $("dzBatchPrint").click(); };
+  const type = (id, v) => { $(id).value = v; $(id).dispatchEvent(new Event("input")); };
+  const from = (source) => document.querySelector(`[data-batch-source=${source}]`).click();
+  const openBatch = () => { if (!$("dzBatch").open) $("dzBatchPrint").click(); };
+  const note = () => $("dzBatchMessage").textContent;
+  const batch = (start, end, step) => {
+    openBatch(); from("counter"); type("dzBatchStart", start); type("dzBatchEnd", end); type("dzBatchStep", step); $("dzBatchGo").click();
+  };
+  const table = (text) => { openBatch(); from("table"); type("dzBatchFirst", ""); type("dzBatchTable", text); };
   await test("batch print: counts correctly and changes text, QR and barcode", async () => {
     ["text", "qr", "barcode"].forEach((t) => Editor.add(Objects.create(t, t === "text" ? { text: "{n}" } : { content: "A{n}" })));
     const before = copy(Editor.objects()), sent = [];
@@ -172,6 +180,70 @@
     batch("8", "9", "1"); await wait(700); equal(n, 2);
   });
 
+  await test("CSV: separators, quotes, encodings and Turkish names", () => {
+    const rows = (t) => Csv.parse(t).rows.map((r) => [r.line, ...r.values.values()]);
+    equal(rows("Ad;Fiyat\r\nÇilek;1,50\r\n;\r\nVişne;2\r\n"), [[2, "Çilek", "1,50"], [4, "Vişne", "2"]]);
+    equal(rows('a,b\n"x, ""y""\nz",2'), [[2, 'x, "y"\nz', "2"]]);
+    equal(rows("a\tb\n1\t2"), [[2, "1", "2"]]);
+    equal(rows("Fiyat\n1,50"), [[2, "1,50"]]);
+    equal(rows("\uFEFFsep=;\na;b\n1"), [[2, "1", ""]]);
+    for (const bad of ["", "a;b", "a;A\n1;2", "a,b\n1,2,3", 'a;b\n"1;2']) { let e = null; try { Csv.parse(bad); } catch (x) { e = x; } assert(e, "accepted " + JSON.stringify(bad)); }
+    equal([Csv.fold("FİYAT"), Csv.fold("ID"), Csv.fold(" Adı ")], [Csv.fold("fiyat"), Csv.fold("id"), Csv.fold("adi")]);
+    const bytes = (...b) => Uint8Array.from(b).buffer;
+    equal([Csv.decode(bytes(0xFE, 0xFD, 0xF0)), Csv.decode(new TextEncoder().encode("şığ").buffer)], ["şığ", "şığ"]);
+    let zip = null; try { Csv.decode(bytes(0x50, 0x4B, 3, 4)); } catch (e) { zip = e.message; } assert(/Excel/.test(zip), "xlsx accepted");
+  });
+  await test("table: one label per row, values fill text, QR and barcode", async () => {
+    const sent = []; Shell.print = (c, o) => { sent.push([c.toDataURL(), o.copies]); return Promise.resolve(); };
+    const t = Editor.add(Objects.create("text", { text: "{AD} {fiyat} TL" })), q = Editor.add(Objects.create("qr", { content: "{kod}" }));
+    const b = Editor.add(Objects.create("barcode", { format: "EAN13", content: "{Kod}" }));
+    const before = copy(Editor.objects());
+    table("Ad;Fiyat;Kod\nÇilek;45;5901234123457\nKaya {n};50;590123412345"); type("dzBatchCopies", "2");
+    equal(note(), ""); equal($("dzBatchGo").textContent, "Print 4 labels");
+    $("dzBatchNext").click(); equal($("dzBatchPos").textContent, "2 of 2 (row 3)");
+    $("dzBatchGo").click(); await wait(700); type("dzBatchCopies", "1");
+    equal(sent.map((s) => s[1]), [2, 2]); equal(Editor.objects(), before);
+    [[t.id, "Kaya {n} 50 TL"], [q.id, "590123412345"], [b.id, "590123412345"]].forEach(([id, v]) => {
+      const o = Editor.get(id); o[o.type === "text" ? "text" : "content"] = v; Objects.constrain(o);
+    });
+    assert(Editor.renderBitmap().toDataURL() === sent[1][0], "row 3 differs from the same label made by hand");
+  });
+  await test("table: one bad row stops everything and is shown", async () => {
+    let n = 0; Shell.print = () => { n++; return Promise.resolve(); };
+    Editor.add(Objects.create("barcode", { format: "EAN13", content: "{Kod}" }));
+    table("Kod\n5901234123457\n5901234123450\n590123412345"); $("dzBatchGo").click(); await wait(50);
+    equal(n, 0); assert($("dzBatch").open && /row 3.*check digit/.test(note()), note()); equal($("dzBatchPos").textContent, "2 of 3 (row 3)");
+    type("dzBatchFirst", "4"); $("dzBatchGo").click(); await wait(50); equal(n, 1);
+  });
+  await test("batch window points out missing columns and labels that are all the same", () => {
+    const o = Editor.add(Objects.create("text", { text: "{Fiat}" }));
+    table("Ad;Fiyat\nx;1"); assert(/no column for \{Fiat\}/.test(note()), note());
+    Editor.update(o.id, { text: "x" }, "now"); type("dzBatchTable", "Ad\nx"); assert(/same/.test(note()), note());
+    type("dzBatchTable", "Ad"); assert($("dzBatchGo").disabled, "can print without rows");
+  });
+  await test("editing the label during a batch does not change it", async () => {
+    const sent = []; Shell.print = (c) => { sent.push(c.toDataURL()); return Promise.resolve(); };
+    const o = Editor.add(Objects.create("text", { text: "same" })); batch("1", "2", "1"); await wait(50);
+    Editor.update(o.id, { text: "other" }, "now"); Editor.setOrientation("portrait"); await wait(700);
+    equal(sent.length, 2); assert(sent[0] === sent[1], "second label changed"); equal(Geo.getOrientation(), "portrait");
+  });
+  await test("a stopped or failed batch says where to continue", async () => {
+    let n = 0; Shell.print = (c, o) => { if (++n === 3) o.onMessage("Paper out.", true); return Promise.resolve(); };
+    Editor.add(Objects.create("text", { text: "{Ad}" })); table("Ad\na\nb\nc\nd"); $("dzBatchGo").click(); await wait(1000);
+    equal(n, 3); equal($("dzMessage").textContent, "Paper out. Printed 2 of 4 labels before row 4.");
+  });
+  await test("Print asks before printing column names as they are", () => {
+    let n = 0, asked = 0; Shell.print = () => { n++; return Promise.resolve(); }; window.confirm = () => { asked++; return false; };
+    const o = Editor.add(Objects.create("text", { text: "{Fiyat}" })); printClick(); equal([n, asked], [0, 1]);
+    Editor.update(o.id, { text: '{"a":1} {date} {date:YYYY}' }, "now"); printClick(); equal([n, asked], [1, 1]);
+  });
+  await test("product codes: a given check digit is verified", () => {
+    const ok = (f, c) => Barcode.validate(f, c).ok;
+    equal([ok("EAN13", "5901234123457"), ok("EAN13", "5901234123450"), ok("EAN8", "96385074"), ok("EAN8", "96385070"), ok("UPC", "036000291452"), ok("UPC", "036000291450")], [true, false, true, false, true, false]);
+    const px = (f, c) => Barcode.render(f, c, 384, 72, true).canvas.toDataURL();
+    assert(px("EAN13", "590123412345") === px("EAN13", "5901234123457") && px("EAN8", "9638507") === px("EAN8", "96385074") && px("UPC", "03600029145") === px("UPC", "036000291452"), "bars differ");
+  });
+
   // A stand-in for localStorage, so the real saved designs are never touched.
   function withStorage(fn) {
     const data = {}, proto = Storage.prototype, get = proto.getItem, set = proto.setItem, box = { data, limit: Infinity };
@@ -224,7 +296,7 @@
   });
 
   Shell.print = real.print; Shell.isConnected = real.isConnected; Store.saveDesign = real.save;
-  window.confirm = real.confirm; window.prompt = real.prompt;
+  window.confirm = real.confirm;
   Editor.newDoc();
   lines.push("", failed ? `${failed} FAILED` : `All ${lines.length} tests passed`);
   parent.document.getElementById("results").textContent = lines.join("\n");
