@@ -1,8 +1,8 @@
 /* objects.js — the label is a list of plain objects (JSON-friendly, so designs can be saved).
  *
  *   text    { x, y, w, text, fontSize(pt), bold, align }            height is automatic
- *   image   { assetId, x, y, w, h, brightness, contrast, mode, threshold, invert, transparent, lockAspect }
- *   shape   { shape, x, y, w, h, filled, strokeWidth, dir, lockAspect }
+ *   image   { assetId, x, y, w, h, brightness, contrast, mode, threshold, invert, transparent, lockAspect, flipH, flipV }
+ *   shape   { shape, x, y, w, h, filled, strokeWidth, dir, lockAspect, flipH, flipV }
  *   border  { x, y, w, h, style, thickness, radius }
  *   line    { orient, x, y, length, thickness, style }
  *   qr      { x, y, content, ecc, moduleSize, caption, captionText, captionSize }   size is derived

@@ -38,6 +38,34 @@
     Editor.setOrientation("portrait"); Editor.setOrientation("landscape");
     equal(Editor.objects(), before);
   });
+  await test("pictures, icons and symbols are mirrored exactly as seen, also when turned", () => {
+    const pic = ImageProc.newCanvas(40, 30), g = pic.getContext("2d");
+    g.fillStyle = "#fff"; g.fillRect(0, 0, 40, 30); g.fillStyle = "#000"; g.fillRect(0, 0, 25, 8); g.fillRect(0, 0, 7, 30);      // an F-like corner
+    Editor.assets.mirror = pic.toDataURL(); Editor.sources.mirror = pic;
+    const kinds = [["image", { assetId: "mirror", w: 80, h: 60, mode: "threshold" }], ["icon", { iconPaths: ["M4 4H18M4 4V20"], strokeWidth: 3, w: 64, h: 64 }], ["shape", { shape: "arrow", w: 80, h: 50 }]];
+    const click = (label) => [...document.querySelectorAll("#dzProps button")].find((b) => b.textContent === label).click();
+    // The dots of the label around the object's centre, mirrored if asked.
+    const dots = (o, how) => {
+      const b = Objects.box(o), cx = b.x + b.w / 2, cy = b.y + b.h / 2, d = paper().getContext("2d").getImageData(0, 0, Geo.PAPER_W, Geo.PAPER_H).data, out = [];
+      for (let y = cy - 55; y < cy + 55; y++) for (let x = cx - 55; x < cx + 55; x++) {
+        const px = how === "h" ? 2 * cx - 1 - x : x, py = how === "v" ? 2 * cy - 1 - y : y;
+        out.push(d[(py * Geo.PAPER_W + px) * 4] ? 0 : 1);
+      }
+      return out;
+    };
+    const differ = (a, b) => a.reduce((n, v, i) => n + (v !== b[i] ? 1 : 0), 0);
+    for (const [type, props] of kinds) for (const rotation of [0, 90, 30]) for (const [how, label] of [["h", "Mirror left ↔ right"], ["v", "Mirror top ↕ bottom"]]) {
+      Editor.newDoc();
+      const o = Editor.add(Objects.create(type, Object.assign({ rotation }, props)));
+      const wanted = dots(o, how), before = dots(o), start = bitmap().toDataURL(), ink = before.reduce((a, b) => a + b, 0);
+      click(label);
+      const off = differ(dots(o), wanted), moved = differ(before, wanted);
+      assert(ink > 100 && off <= ink * (rotation % 90 ? 0.06 : 0.02), { type, rotation, how, off, ink });
+      if (type !== "shape" || rotation % 180 || how === "h") assert(moved > ink * 0.1 || (type === "shape" && how === "h" && rotation === 90), { type, rotation, how, moved, ink });
+      click(label); equal(bitmap().toDataURL() === start, true); Editor.undo(); assert(Editor.get(o.id)[how === "h" ? "flipH" : "flipV"], "undo");
+    }
+    delete Editor.assets.mirror; delete Editor.sources.mirror;
+  });
   await test("orientation is saved and can be undone", () => {
     Editor.add(Objects.create("text")); Editor.setOrientation("portrait");
     const doc = Editor.serialize();

@@ -28,6 +28,13 @@ const Panels = (function () {
   // Rotation field shared by all types.
   const ROT_FIELD = { k: "rotation", t: "rotation", label: "Rotation (°)" };
 
+  // Mirrors what is seen on the label: a turned object leans the other way afterwards, like in a real mirror.
+  const flip = (k) => (o) => Editor.update(o.id, { [k]: !o[k], rotation: (360 - (o.rotation || 0)) % 360 }, "now");
+  const FLIP_FIELDS = [
+    { t: "button", label: "Mirror left ↔ right", on: flip("flipH") },
+    { t: "button", label: "Mirror top ↕ bottom", on: flip("flipV") },
+  ];
+
   function barcodeStatus(o) {
     if (Fill.has(o.content)) return T("The content is filled in when printing. Batch print shows and checks every label first.");
     const w = Barcode.warnText(o.format, o.content, o.w, o.h);
@@ -54,6 +61,7 @@ const Panels = (function () {
       { k: "transparent", t: "checkbox", label: "White is transparent" },
       { k: "lockAspect", t: "checkbox", label: "Keep proportions" },
       ROT_FIELD,
+      ...FLIP_FIELDS,
       { t: "button", label: "Reset proportions", on: (o) => { const a = Editor.sourceAspect(o.assetId); if (a) Editor.update(o.id, { h: Math.round(o.w / a) }, "now"); } },
       { t: "button", label: "Save to logo library", on: (o) => Designer.saveToLibrary(o) },
     ],
@@ -64,12 +72,14 @@ const Panels = (function () {
       { k: "strokeWidth", t: "number", label: "Outline (dots)", min: 1, max: 12, step: 1, when: (o) => !o.filled },
       { k: "lockAspect", t: "checkbox", label: "Keep proportions" },
       ROT_FIELD,
+      ...FLIP_FIELDS,
     ],
     icon: [
       { k: "filled", t: "checkbox", label: "Filled (solid shapes)" },
       { k: "strokeWidth", t: "number", label: "Line thickness (dots)", min: 1, max: 12, step: 1, when: (o) => !o.filled },
       { k: "lockAspect", t: "checkbox", label: "Keep proportions" },
       ROT_FIELD,
+      ...FLIP_FIELDS,
       { t: "button", label: "Change icon…", on: (o) => Icons.openPicker((name, paths) => Editor.update(o.id, { iconName: name, iconPaths: paths }, "now")) },
       { t: "note", fn: () => T("Line icons work best at 40 dots (5 mm) or larger. Thin lines under 2 dots may fade when printed.") },
     ],

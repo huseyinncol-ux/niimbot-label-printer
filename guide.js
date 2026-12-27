@@ -40,7 +40,8 @@ const Guide = (function () {
         <p>The shaded edges, 1 mm wide, cannot be printed. To save time, start from one of the [[Templates]].</p>`],
       ["pictures", "Pictures, logos and icons", `
         <p>Add a picture with [[Image…]], drop the file onto the label, or paste it. The printer knows only black and white, so pictures are converted. For logos and drawings choose [[Threshold (logos, line art)]] under [[Conversion]]; for photos try the other choices.</p>
-        <p>Pictures you need often can be kept under [[Logos]]. [[Icon…]] has more than 200 icons with a search field, and [[Symbol]] a few simple solid shapes.</p>`],
+        <p>Pictures you need often can be kept under [[Logos]]. [[Icon…]] has more than 200 icons with a search field, and [[Symbol]] a few simple solid shapes.</p>
+        <p>To make any of them face the other way, select it and click [[Mirror left ↔ right]] or [[Mirror top ↕ bottom]] in the panel on the right.</p>`],
       ["codes", "QR codes and barcodes", `
         <p>[[QR code]] holds a web address or any other text. [[Barcode]] offers Code 128, EAN-13, EAN-8, Code 39 and UPC-A; Code 128 accepts letters and digits and is right for your own item numbers.</p>
         <p>The panel on the right says whether the code is large enough. A label with an unusable code is not printed: the code is selected, and a message says what is wrong. Scan the first printed label before you print many.</p>`],
@@ -98,7 +99,8 @@ Honey;7.00;ITEM-0002</pre>
         <p>Kenarlardaki 1 mm'lik gölgeli alan basılamaz. Zaman kazanmak için [[Templates]] bölümündeki hazır düzenlerden başlayabilirsiniz.</p>`],
       ["pictures", "Resim, logo ve ikonlar", `
         <p>Resmi [[Image…]] düğmesiyle ekleyin, dosyayı etiketin üzerine bırakın veya yapıştırın. Yazıcı yalnızca siyah ve beyaz basar, bu yüzden resimler dönüştürülür. Logo ve çizimler için [[Conversion]] altında [[Threshold (logos, line art)]] seçeneğini kullanın; fotoğraflarda diğerlerini deneyin.</p>
-        <p>Sık kullandığınız resimleri [[Logos]] bölümünde saklayabilirsiniz. [[Icon…]] düğmesinde aranabilen 200'den fazla ikon, [[Symbol]] düğmesinde birkaç basit dolu şekil vardır.</p>`],
+        <p>Sık kullandığınız resimleri [[Logos]] bölümünde saklayabilirsiniz. [[Icon…]] düğmesinde aranabilen 200'den fazla ikon, [[Symbol]] düğmesinde birkaç basit dolu şekil vardır.</p>
+        <p>Bunlardan birini ters yöne baktırmak için seçin ve sağdaki panelde [[Mirror left ↔ right]] veya [[Mirror top ↕ bottom]] düğmesine tıklayın.</p>`],
       ["codes", "QR kod ve barkod", `
         <p>[[QR code]] bir web adresi veya herhangi bir metin taşır. [[Barcode]] için Code 128, EAN-13, EAN-8, Code 39 ve UPC-A vardır; Code 128 harf ve rakam kabul eder, kendi ürün numaralarınız için uygundur.</p>
         <p>Sağdaki panel, kodun yeterince büyük olup olmadığını söyler. Kullanılamayacak bir kod varsa etiket basılmaz: kod seçilir ve sorunun ne olduğu yazılır. Çok sayıda basmadan önce ilk etiketi telefonunuzla okutun.</p>`],

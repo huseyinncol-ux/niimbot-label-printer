@@ -24,6 +24,7 @@ Needs **Google Chrome** (Mac, Windows, Linux, ChromeOS, Android). Safari and iPh
 - QR codes and barcodes (Code 128, EAN-13, EAN-8, Code 39, UPC-A)
 - 200+ icons with search, plus 11 simple symbols
 - Images and logos converted to black and white (threshold, Floyd–Steinberg, Atkinson, ordered dots)
+- Pictures, icons and symbols can be mirrored
 - Borders (solid, dashed, dotted, rounded) and divider lines
 - Snap guides, undo/redo, layers
 - Select several objects (Shift-click or draw a frame) to move, align, duplicate or delete them together

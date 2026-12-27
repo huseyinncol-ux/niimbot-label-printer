@@ -39,23 +39,21 @@ const Render = (function () {
     return r.canvas || null;
   }
 
+  // Turned and mirrored around the object's centre: mirrored first, then turned.
   function drawObject(ctx, o, env) {
-    // Apply rotation around the object's centre for any non-zero rotation.
     const rot = o.rotation || 0;
-    if (rot !== 0) {
-      const b = Objects.box(o);
-      const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
-      ctx.save();
-      // On its side, an odd width/height difference lands on half dots and blurs bars and lines.
-      if (rot % 180 === 90 && Math.round(b.w - b.h) % 2) ctx.translate(0.5, 0.5);
-      ctx.translate(cx, cy);
-      ctx.rotate(rot * Math.PI / 180);
-      ctx.translate(-cx, -cy);
-      drawObjectCore(ctx, o, env);
-      ctx.restore();
-      return;
-    }
+    if (!rot && !o.flipH && !o.flipV) { drawObjectCore(ctx, o, env); return; }
+    const b = Objects.box(o);
+    const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
+    ctx.save();
+    // On its side, an odd width/height difference lands on half dots and blurs bars and lines.
+    if (rot % 180 === 90 && Math.round(b.w - b.h) % 2) ctx.translate(0.5, 0.5);
+    ctx.translate(cx, cy);
+    ctx.rotate(rot * Math.PI / 180);
+    ctx.scale(o.flipH ? -1 : 1, o.flipV ? -1 : 1);
+    ctx.translate(-cx, -cy);
     drawObjectCore(ctx, o, env);
+    ctx.restore();
   }
 
   function drawObjectCore(ctx, o, env) {

@@ -234,6 +234,8 @@ const LANG_TR = {
     "Black level": "Siyah eşiği",
     "Invert (swap black and white)": "Ters çevir (siyah ↔ beyaz)",
     "White is transparent": "Beyaz saydam olsun",
+    "Mirror left ↔ right": "Sağ ↔ sol aynala",
+    "Mirror top ↕ bottom": "Üst ↕ alt aynala",
     "Keep proportions": "Oranları koru",
     "Reset proportions": "Oranları sıfırla",
     "Save to logo library": "Logo kitaplığına kaydet",
