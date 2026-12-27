@@ -46,10 +46,11 @@ const Fill = (function () {
         const v = text(o[k] || "", vars);
         if (v !== (o[k] || "")) { o[k] = v; filled = true; }
       });
-      return filled ? Objects.constrain(o) : o;      // a code may need another size for the new content
+      return filled ? Objects.constrain(o, Objects.isInside(orig)) : o;      // longer content must not push it off the label
     });
   }
 
+  const outside = () => T("Part of it is outside the printable area. Move it, make it smaller or change its rotation.");
   // The first QR code or barcode that would come out unusable: { id, text }, or null.
   function codeProblem(objects) {
     for (const o of objects) {
@@ -60,13 +61,10 @@ const Fill = (function () {
         else if (s !== "ok") error = T("Too much data to fit on the label. Shorten the text.");
       } else if (o.type === "barcode") error = Barcode.render(o.format, o.content, o.w, o.h, o.showText).error;
       else continue;
-      if (!error) {
-        const b = Objects.rotatedAABB(o), P = Geo.PRINTABLE;
-        if (b.x < P.x - 1 || b.y < P.y - 1 || b.x + b.w > P.x + P.w + 1 || b.y + b.h > P.y + P.h + 1) error = T("It does not fit on the label. Make it smaller or change its rotation.");
-      }
+      if (!error && !Objects.isInside(o)) error = outside();
       if (error) return { id: o.id, text: T(o.type === "qr" ? "QR code \"%1\": %2" : "Barcode \"%1\": %2", (o.content || "").slice(0, 30), error) };
     }
     return null;
   }
-  return { objects, names, has, codeProblem, formatDate };
+  return { objects, names, has, codeProblem, outside, formatDate };
 })();

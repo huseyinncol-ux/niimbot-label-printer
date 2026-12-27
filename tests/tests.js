@@ -84,7 +84,7 @@
         const dx = h.includes("e") ? 1 : -1, dy = h.includes("s") ? 1 : -1;
         for (const d of [1, 10, 2000]) {
           const next = Objects.constrain(Object.assign(copy(start), Resize.compute(start, h, dx * d, dy * d)));
-          assert(onLabel(next), { h, d, next });
+          if (Objects.isCode(o)) assert(onLabel(next), { h, d, next });
           const a = point(start, fx, fy), b = point(next, fx, fy);
           // Text grows downwards by itself when a side handle changes how it wraps.
           assert(Math.hypot(a[0] - b[0], a[1] - b[1]) <= 2.5, { h, d, a, b });
@@ -379,11 +379,60 @@
   await test("a group moves together, keeps its distances at the edge, and undoes in one step", () => {
     const a = at(40, 40), b = at(120, 60); at(300, 180); Editor.selectMany([a, b]); $("dzSnap").checked = false;
     drag(60, 60, 90, 80); equal(pos(a, b), [[70, 60], [150, 80]]);
-    drag(90, 80, -200, -200); equal(pos(a, b), [[8, 8], [88, 28]]);
-    key("ArrowRight", { shiftKey: true }); equal(pos(a, b), [[16, 8], [96, 28]]);
-    key("ArrowUp"); equal(pos(a, b), [[16, 8], [96, 28]]);
+    drag(90, 80, -200, -200); equal(pos(a, b), [[-120, -60], [-40, -40]]);
+    key("ArrowRight", { shiftKey: true }); equal(pos(a, b), [[-112, -60], [-32, -40]]);
+    key("ArrowUp"); equal(pos(a, b), [[-112, -60], [-32, -40]]);
     Editor.undo(); Editor.undo(); equal(pos(a, b), [[70, 60], [150, 80]]); equal(picked(), [a, b].sort());
     $("dzSnap").checked = true; drag(90, 80, 30, 80); equal(pos(a, b), [[10 - 2, 60], [88, 80]]);
+  });
+  await test("anything can be dragged over the edge, prints what is left, and comes back", () => {
+    const ink = () => { const c = bitmap(), d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let n = 0, last = 0; for (let i = 0; i < d.length; i += 4) if (!d[i]) { n++; last = Math.max(last, (i / 4) % c.width); } return [n, last]; };
+    for (const turn of ["landscape", "portrait"]) for (const [type, props] of [["shape", {}], ["text", { text: "Reçel", w: 100 }], ["icon", { iconPaths: ["M4 4H20V20H4Z"] }], ["line", { length: 80 }], ["border", { w: 90, h: 60, x: 100, y: 90 }], ["qr", { moduleSize: 2, content: "x" }], ["barcode", { content: "12", w: 100, h: 50 }], ["shape", { rotation: 30 }]]) {
+      Editor.newDoc(); Editor.setOrientation(turn);
+      const o = Editor.add(Objects.create(type, props)), b0 = Objects.rotatedAABB(o), where = pos(o.id), [cx, cy] = [b0.x + (type === "border" ? 1 : b0.w / 2), b0.y + b0.h / 2];
+      for (const [dx, dy] of [[900, 0], [-900, 0], [0, 900], [0, -900], [900, 900]]) {
+        drag(cx, cy, cx + dx, cy + dy, { altKey: true }); const b = Objects.rotatedAABB(Editor.get(o.id));
+        assert(Objects.isOutside(Editor.get(o.id)) && b.x >= -b.w - 1 && b.x <= Geo.PAPER_W + 1 && b.y >= -b.h - 1 && b.y <= Geo.PAPER_H + 1, { turn, type, dx, dy, b });
+        equal(ink()[0], 0); assert(/outside the label/.test($("dzLayers").textContent));
+        Editor.undo(); equal(pos(o.id), where);
+      }
+    }
+    Editor.newDoc(); const h = Editor.add(Objects.create("shape", { w: 100, h: 100 })), whole = ink()[0];
+    drag(200, 120, 392, 120, { altKey: true }); equal(Editor.get(h.id).x, 342);
+    const [half, last] = ink(); assert(Math.abs(half / whole - 0.5) < 0.03 && last === 383, { half, whole, last });
+    const doc = Editor.serialize(); assert(Store.validContent(doc.objects, doc.assets)); Editor.setOrientation("portrait"); Editor.setOrientation("landscape"); equal(pos(h.id), [[342, 70]]);
+    drag(370, 120, 178, 120, { altKey: true }); equal(pos(h.id), [[150, 70]]); equal(ink()[0], whole);
+  });
+  await test("objects can be larger than the label; only dragging takes them over the edge", () => {
+    const handle = (n, dx, dy, keys) => { const e = document.querySelector(`.dz-handle[data-handle=${n}]`), r = e.getBoundingClientRect(), s = $("dzOverlay").getBoundingClientRect(), k = s.width / Geo.PAPER_W, x = r.left + r.width / 2, y = r.top + r.height / 2;
+      const go = (t, kind, X, Y) => t.dispatchEvent(new PointerEvent(kind, Object.assign({ clientX: X, clientY: Y, button: 0, bubbles: true, cancelable: true }, keys)));
+      go(e, "pointerdown", x, y); go($("dzOverlay"), "pointermove", x + dx * k, y + dy * k); go($("dzOverlay"), "pointerup", x + dx * k, y + dy * k); };
+    const box = (o) => { const b = Objects.box(Editor.get(o.id)); return [b.x, b.y, b.w, b.h]; };
+    const o = Editor.add(Objects.create("shape", { shape: "square", w: 40, h: 40, lockAspect: false }));      // at 180, 100
+    handle("e", 170, 0); equal(box(o), [180, 100, 212, 40]);                        // catches on the edge
+    handle("e", 100, 0); equal(box(o), [180, 100, 312, 40]);
+    handle("w", -30, 0); equal(box(o), [150, 100, 342, 40]);                        // the far side stays outside
+    handle("w", -5000, 0); equal(box(o), [492 - 800, 100, 800, 40]);
+    const t = Editor.add(Objects.create("text", { text: "a", w: 100 })); Editor.update(t.id, { y: 180 }, "now");
+    const bottom = () => { const b = Objects.box(Editor.get(t.id)); return b.y + b.h; }; assert(bottom() <= 232, bottom());
+    Editor.update(t.id, { text: "a\nb\nc" }, "now"); equal(bottom(), 232);           // longer text moves up, as before
+    Editor.update(t.id, { y: 210 }, "now"); assert(bottom() > 232); Editor.update(t.id, { bold: true }, "now"); equal(Editor.get(t.id).y, 210);
+    Editor.update(t.id, { text: "{n}", y: 180 }, "now"); const f = Fill.objects([Editor.get(t.id)], { n: "1\n2\n3" })[0]; assert(onLabel(f), f);
+  });
+  await test("a code over the edge is not printed, and the panel says so", () => {
+    for (const type of ["qr", "barcode"]) {
+      Editor.newDoc(); const o = Editor.add(Objects.create(type, { content: "12", w: 120 })), note = () => [...document.querySelectorAll("#dzProps .dz-note")].map((n) => n.textContent).join();
+      assert(!Fill.codeProblem(Editor.objects()) && !/outside/.test(note()));
+      const b = Objects.box(o); drag(200, b.y + 5, 390, b.y + 5, { altKey: true });
+      assert(/outside the printable area/.test(Fill.codeProblem(Editor.objects()).text)); assert(/outside/.test(note()), note());
+    }
+  });
+  await test("copies of something over the edge stay beside it", () => {
+    const o = Editor.add(Objects.create("shape")); Editor.update(o.id, { x: 370, y: 90 }, "now");
+    const [c] = Editor.duplicateSelection(); equal([c.x, c.y], [380, 100]);
+    const data = new DataTransfer(); clip("copy", data); Editor.newDoc(); Editor.setOrientation("portrait"); clip("paste", data); assert(onLabel(Editor.objects()[0]), Editor.objects()[0]);
+    Editor.newDoc(); Editor.add(Objects.create("text", { w: 380 })); clip("copy", data); Editor.newDoc(); Editor.setOrientation("portrait"); clip("paste", data);
+    equal(Editor.objects()[0].w, 224); assert(onLabel(Editor.objects()[0]));
   });
   await test("align, centre, order, duplicate and delete work on the group", () => {
     const a = at(40, 40, 40, 40), b = at(120, 60, 60, 20), c = at(300, 160), order = () => Editor.objects().map((o) => o.id);

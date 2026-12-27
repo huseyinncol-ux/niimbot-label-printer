@@ -1,6 +1,7 @@
 /* resize.js — what happens when a resize handle is dragged. Pure functions: given the object
  * as it was when the drag started, the handle and the pointer movement, return the new values.
- * Handles: n s e w ne nw se sw. Results always stay inside the printable area. */
+ * Handles: n s e w ne nw se sw. Codes stop at the edge of the printable area, anything else may go
+ * over it, up to its largest size. */
 const Resize = (function () {
   "use strict";
   const clamp = Geo.clamp, round = Math.round;
@@ -94,11 +95,16 @@ const Resize = (function () {
     }
   }
 
-  /* A rotated object is resized in its own directions without limits, then moved so that the
-   * side opposite the handle stays where it is on the label. */
-  const FREE = { x: -1e4, y: -1e4, w: 2e4, h: 2e4 };
+  // The space for the unrotated box when only its largest size counts: the side opposite the handle stays.
+  function area(start) {
+    const b = Objects.box(start), max = Objects.maxSize(start);
+    return { x: b.x + b.w - max.w, y: b.y + b.h - max.h, w: 2 * max.w - b.w, h: 2 * max.h - b.h };
+  }
+
+  /* A rotated object is resized in its own directions, then moved so that the side opposite the
+   * handle stays where it is on the label. */
   function resizedRotated(start, handle, dx, dy) {
-    const patch = resized(FREE, start, handle, dx, dy);
+    const patch = resized(area(start), start, handle, dx, dy);
     const a = Objects.box(start), b = Objects.box(Object.assign({}, start, patch));
     const r = start.rotation * Math.PI / 180, cos = Math.cos(r), sin = Math.sin(r);
     const fx = handle.includes("e") ? -0.5 : handle.includes("w") ? 0.5 : 0;     // the fixed side
@@ -108,10 +114,7 @@ const Resize = (function () {
     patch.x = round(cx - b.w / 2); patch.y = round(cy - b.h / 2);
     return patch;
   }
-  function fits(start, patch) {
-    const P = Geo.PRINTABLE, b = Objects.rotatedAABB(Object.assign({}, start, patch)), tol = 1;   // rounding
-    return b.x >= P.x - tol && b.y >= P.y - tol && b.x + b.w <= P.x + P.w + tol && b.y + b.h <= P.y + P.h + tol;
-  }
+  const fits = (start, patch) => Objects.isInside(Object.assign({}, start, patch));
   // Largest part of a movement (0..1) for which the object still fits on the label.
   function largest(ok) {
     if (ok(1)) return 1;
@@ -121,7 +124,9 @@ const Resize = (function () {
   }
 
   function compute(start, handle, dx, dy) {
-    if (!start.rotation) return resized(Geo.PRINTABLE, start, handle, dx, dy);
+    const stop = Objects.isCode(start) && Objects.isInside(start);
+    if (!start.rotation) return resized(stop ? Geo.PRINTABLE : area(start), start, handle, dx, dy);
+    if (!stop) return resizedRotated(start, handle, dx, dy);
     const mx = dx * largest((t) => fits(start, resizedRotated(start, handle, dx * t, 0)));
     const my = dy * largest((t) => fits(start, resizedRotated(start, handle, mx, dy * t)));
     return resizedRotated(start, handle, mx, my);

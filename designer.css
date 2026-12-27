@@ -203,7 +203,8 @@ details > summary {
 .dz-overlay {
   position: absolute;
   inset: 0;
-  overflow: hidden;
+  overflow: clip;
+  overflow-clip-margin: 14px;      /* handles of objects that reach over the edge */
 }
 
 /* Dead zones (1 mm either side that the print head cannot reach) */

@@ -11,7 +11,16 @@ echo
 ( sleep 1.5; open -a "Google Chrome" "$URL" ) &
 
 if [ -x /usr/bin/python3 ] || command -v python3 >/dev/null 2>&1; then
-  exec python3 -m http.server "$PORT" --bind 127.0.0.1
+  # no-cache: without it Chrome mixes old and new files after an update.
+  exec python3 -c '
+import sys
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+class Handler(SimpleHTTPRequestHandler):
+    def end_headers(self):
+        self.send_header("Cache-Control", "no-cache")
+        super().end_headers()
+ThreadingHTTPServer(("127.0.0.1", int(sys.argv[1])), Handler).serve_forever()
+' "$PORT"
 elif command -v node >/dev/null 2>&1; then
   exec node server.mjs
 else

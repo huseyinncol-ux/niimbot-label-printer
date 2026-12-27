@@ -37,6 +37,7 @@ const Guide = (function () {
           <li><b>Layers</b>: the list at the bottom right shows what lies on top of what. It is also the easiest way to select something that is covered.</li>
           <li><b>Portrait labels</b>: the buttons at the top turn the label to 30 × 50 mm.</li>
         </ul>
+        <p>You can drag things over the edge of the label, for example to print only half of a heart. What is outside is not printed. Something that lies completely outside can still be selected in the list of layers; [[Center ↔]] and [[Center ↕]] bring it back. QR codes and barcodes must be completely on the label.</p>
         <p>The shaded edges, 1 mm wide, cannot be printed. To save time, start from one of the [[Templates]].</p>`],
       ["pictures", "Pictures, logos and icons", `
         <p>Add a picture with [[Image…]], drop the file onto the label, or paste it. The printer knows only black and white, so pictures are converted. For logos and drawings choose [[Threshold (logos, line art)]] under [[Conversion]]; for photos try the other choices.</p>
@@ -96,6 +97,7 @@ Honey;7.00;ITEM-0002</pre>
           <li><b>Katmanlar</b>: sağ alttaki liste neyin üstte olduğunu gösterir. Altta kalan bir nesneyi seçmenin en kolay yolu da budur.</li>
           <li><b>Dikey etiket</b>: üstteki düğmeler etiketi 30 × 50 mm yapar.</li>
         </ul>
+        <p>Nesneleri etiketin kenarından taşırabilirsiniz, örneğin bir kalbin yalnızca yarısını basmak için. Dışarıda kalan kısım basılmaz. Tamamen dışarıda kalan bir nesneyi katman listesinden seçebilir, [[Center ↔]] ve [[Center ↕]] ile geri getirebilirsiniz. QR kod ve barkodun tamamı etiketin içinde olmalıdır.</p>
         <p>Kenarlardaki 1 mm'lik gölgeli alan basılamaz. Zaman kazanmak için [[Templates]] bölümündeki hazır düzenlerden başlayabilirsiniz.</p>`],
       ["pictures", "Resim, logo ve ikonlar", `
         <p>Resmi [[Image…]] düğmesiyle ekleyin, dosyayı etiketin üzerine bırakın veya yapıştırın. Yazıcı yalnızca siyah ve beyaz basar, bu yüzden resimler dönüştürülür. Logo ve çizimler için [[Conversion]] altında [[Threshold (logos, line art)]] seçeneğini kullanın; fotoğraflarda diğerlerini deneyin.</p>

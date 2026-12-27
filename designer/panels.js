@@ -17,6 +17,7 @@ const Panels = (function () {
 
   function qrStatus(o) {
     const i = Objects.qrInfo(o);
+    if (i.status === "ok" && !Objects.isInside(o)) return Fill.outside();
     if (i.status === "empty") return T("Enter some text or a web address.");
     if (i.status === "toolong") return T("Too much data to fit on a 30 mm label at a size that scans reliably. Shorten the text.");
     const head = T("%1 × %1 modules, %2 dots each (%3 mm). Code is %4 mm wide.", i.n, i.m, i.moduleMm.toFixed(2), i.mm.toFixed(1)) + " ";
@@ -36,6 +37,7 @@ const Panels = (function () {
   ];
 
   function barcodeStatus(o) {
+    if (!Objects.isInside(o)) return Fill.outside();
     if (Fill.has(o.content)) return T("The content is filled in when printing. Batch print shows and checks every label first.");
     const w = Barcode.warnText(o.format, o.content, o.w, o.h);
     return w || T("Barcode looks good. Test-scan the first label you print.");
@@ -93,7 +95,7 @@ const Panels = (function () {
     line: [
       { k: "style", t: "select", label: "Style", options: LINESTYLE },
       { k: "thickness", t: "number", label: "Thickness (dots)", min: 1, max: 12, step: 1 },
-      { k: "length", t: "number", label: "Length (dots)", min: 4, max: 384, step: 1 },
+      { k: "length", t: "number", label: "Length (dots)", min: 4, max: 800, step: 1 },
       ROT_FIELD,
     ],
     qr: [
@@ -240,7 +242,7 @@ const Panels = (function () {
     for (let i = objs.length - 1; i >= 0; i--) {
       const o = objs[i];
       const li = mk("li");
-      const b = mk("button", { type: "button", "aria-pressed": String(Editor.isSelected(o.id)) }, Objects.label(o));
+      const b = mk("button", { type: "button", "aria-pressed": String(Editor.isSelected(o.id)) }, Objects.label(o) + (Objects.isOutside(o) ? " – " + T("outside the label") : ""));
       b.addEventListener("click", (e) => { if (e.shiftKey || e.metaKey || e.ctrlKey) Editor.toggle(o.id); else Editor.select(o.id); });
       li.appendChild(b);
       ol.appendChild(li);

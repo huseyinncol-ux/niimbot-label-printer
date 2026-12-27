@@ -163,6 +163,12 @@ const CanvasView = (function () {
         ldx = dx * Math.cos(r) - dy * Math.sin(r);
         ldy = dx * Math.sin(r) + dy * Math.cos(r);
       }
+      if (!rot && snapOn() && !e.altKey) {              // the dragged side catches on the printable edge
+        const b = Objects.box(drag.start), P = Geo.PRINTABLE, h = drag.handle;
+        const pull = (d, side, edge) => (Math.abs(side + d - edge) <= SNAP_DISTANCE ? edge - side : d);
+        if (h.includes("e")) ldx = pull(ldx, b.x + b.w, P.x + P.w); else if (h.includes("w")) ldx = pull(ldx, b.x, P.x);
+        if (h.includes("s")) ldy = pull(ldy, b.y + b.h, P.y + P.h); else if (h.includes("n")) ldy = pull(ldy, b.y, P.y);
+      }
       Editor.update(drag.id, Resize.compute(drag.start, drag.handle, ldx, ldy), "none");
       return;
     }

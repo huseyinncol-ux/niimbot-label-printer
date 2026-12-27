@@ -79,7 +79,8 @@ const Store = (function () {
   function validObject(o) {
     if (!isObj(o) || !isStr(o.id) || !Object.prototype.hasOwnProperty.call(FIELDS, o.type)) return false;
     const [numbers, texts] = FIELDS[o.type];
-    return ["x", "y"].concat(numbers).every((k) => Number.isFinite(o[k]) && Math.abs(o[k]) <= 1000)
+    const number = (max) => (k) => Number.isFinite(o[k]) && Math.abs(o[k]) <= max;
+    return ["x", "y"].every(number(3000)) && numbers.every(number(1000))
       && texts.every((k) => isStr(o[k]))
       && (o.rotation == null || Number.isFinite(o.rotation))
       && (o.type !== "icon" || (Array.isArray(o.iconPaths) && o.iconPaths.every(isStr)));

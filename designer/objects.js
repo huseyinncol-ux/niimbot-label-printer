@@ -123,7 +123,7 @@ const Objects = (function () {
       default: throw new Error("Unknown object type: " + type);
     }
     o.id = uid("o");
-    return constrain(o);
+    return constrain(o, true);
   }
 
   /* ---- axis-aligned bounding box of a ROTATED object (for warnings) ---- */
@@ -151,11 +151,27 @@ const Objects = (function () {
   }
   function barcodeMinW(o) { return Barcode.minWidth(o.format, o.content, isSideways(o) ? Geo.PRINTABLE.h : Geo.PRINTABLE.w); }
 
-  /* ---- keep every object valid and inside the printable area ---- */
-  function constrain(o) {
+  const isCode = (o) => o.type === "qr" || o.type === "barcode";
+  // The largest size: a code must fit on the label to be scanned, anything else may be larger than the label.
+  const MAX = 800;
+  function maxSize(o, inside) {
+    const P = Geo.PRINTABLE;
+    if (!isCode(o) && !inside) return { w: MAX, h: MAX };
+    return isSideways(o) ? { w: Math.max(P.w, P.h), h: Math.max(P.w, P.h) } : { w: P.w, h: P.h };
+  }
+  function isOutside(o) {
+    const b = rotatedAABB(o), tol = 1;                         // rounding
+    return b.x >= Geo.PAPER_W - tol || b.y >= Geo.PAPER_H - tol || b.x + b.w <= tol || b.y + b.h <= tol;
+  }
+  function isInside(o) {
+    const b = rotatedAABB(o), P = Geo.PRINTABLE, tol = 1;      // rounding
+    return b.x >= P.x - tol && b.y >= P.y - tol && b.x + b.w <= P.x + P.w + tol && b.y + b.h <= P.y + P.h + tol;
+  }
+
+  /* ---- keep every object valid and within reach or, with inside, completely on the label ---- */
+  function constrain(o, inside) {
     const r = Math.round;
-    const P = Geo.PRINTABLE, sideways = isSideways(o);
-    const maxW = sideways ? Math.max(P.w, P.h) : P.w, maxH = sideways ? Math.max(P.w, P.h) : P.h;
+    const { w: maxW, h: maxH } = maxSize(o, inside);
     o.x = r(o.x); o.y = r(o.y);
     switch (o.type) {
       case "text":
@@ -188,7 +204,7 @@ const Objects = (function () {
     }
     // Normalise rotation to 0–359 for all object types
     if (o.rotation != null) o.rotation = ((r(o.rotation) % 360) + 360) % 360;
-    const pos = Geo.clampPos(box(o), o.rotation || 0);
+    const pos = Geo.clampPos(box(o), o.rotation || 0, inside);
     o.x = pos.x; o.y = pos.y;
     return o;
   }
@@ -229,5 +245,5 @@ const Objects = (function () {
     }
   }
 
-  return { FONTS, fontString, textLayout, clearTextCache, barcodeMinW, qrInfo, box, rotatedAABB, create, constrain, hit, label, BORDER_PRESETS, MIN };
+  return { FONTS, fontString, textLayout, clearTextCache, barcodeMinW, qrInfo, box, rotatedAABB, isCode, isInside, isOutside, maxSize, create, constrain, hit, label, BORDER_PRESETS, MIN };
 })();

@@ -27,6 +27,7 @@ Needs **Google Chrome** (Mac, Windows, Linux, ChromeOS, Android). Safari and iPh
 - Pictures, icons and symbols can be mirrored
 - Borders (solid, dashed, dotted, rounded) and divider lines
 - Snap guides, undo/redo, layers
+- Objects can hang over the edge of the label
 - Select several objects (Shift-click or draw a frame) to move, align, duplicate or delete them together
 - Copy, cut and paste, also between tabs; text and pictures from other programs can be pasted onto the label
 - Batch printing with a counter `{n}`, or one label per row of a CSV file or a table pasted from Excel; dates `{date}` or `{date:DD MMM YYYY}` are filled in when printing (both work in text, QR codes and barcodes)

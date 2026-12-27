@@ -34,12 +34,24 @@ const Geo = (function () {
 
   const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
-  /* Position clamping for move operations.
-   * With a rotation angle, uses the axis-aligned bounding box of the rotated object so
-   * the visual edges (not the unrotated box) are what gets constrained to the printable area.
-   * This fixes the "can't push to edges" problem for rotated objects. */
-  function clampPos(b, rotation) {
+  /* Objects may hang over the edge or lie beside the label; what is outside is simply not printed.
+   * b: an upright box -> the smallest and largest x and y at which it still touches the label.
+   * beyond: how much further it may go. */
+  function limits(b, beyond) {
+    const m = beyond || 0;
+    return { x0: -b.w - m, x1: cfg().PAPER_W + m, y0: -b.h - m, y1: cfg().PAPER_H + m };
+  }
+
+  /* Where a box turned by rotation may be: nearly anywhere (a part of a group may lie far out) or, with inside, completely
+   * on the printable area. What counts is the turned box as it is seen. */
+  function clampPos(b, rotation, inside) {
     const P = cfg().PRINTABLE;
+    if (!inside) {
+      const r = (rotation || 0) * Math.PI / 180, cos = Math.abs(Math.cos(r)), sin = Math.abs(Math.sin(r));
+      const w = b.w * cos + b.h * sin, h = b.w * sin + b.h * cos;
+      const x = b.x + (b.w - w) / 2, y = b.y + (b.h - h) / 2, l = limits({ w, h }, 1000);
+      return { x: Math.round(b.x + clamp(x, l.x0, l.x1) - x), y: Math.round(b.y + clamp(y, l.y0, l.y1) - y) };
+    }
     if (rotation) {
       const r  = rotation * Math.PI / 180;
       const cos = Math.abs(Math.cos(r)), sin = Math.abs(Math.sin(r));
@@ -67,6 +79,6 @@ const Geo = (function () {
     get HEAD_X()    { return cfg().HEAD_X; },
     get PRINTABLE() { return cfg().PRINTABLE; },
     PX_PER_MM, PX_PER_PT,
-    clamp, clampPos, setOrientation, getOrientation,
+    clamp, limits, clampPos, setOrientation, getOrientation,
   };
 })();

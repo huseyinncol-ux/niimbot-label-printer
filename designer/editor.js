@@ -88,8 +88,11 @@ const Editor = (function () {
   function update(id, patch, mode) {
     const o = get(id);
     if (!o) return;
+    // Dragging may take an object over the edge; longer text or a larger font must not do so unasked.
+    const placed = "x" in patch || "y" in patch || ("rotation" in patch && !Objects.isCode(o));
+    const inside = !placed && Objects.isInside(o);
     Object.assign(o, patch);
-    Objects.constrain(o);
+    Objects.constrain(o, inside);
     changed(mode === undefined ? "later" : mode);
   }
   /* ---------- several objects at once ---------- */
@@ -99,15 +102,17 @@ const Editor = (function () {
     const x = Math.min(...b.map((r) => r.x)), y = Math.min(...b.map((r) => r.y));
     return { x, y, w: Math.max(...b.map((r) => r.x + r.w)) - x, h: Math.max(...b.map((r) => r.y + r.h)) - y };
   }
-  // A shift for the whole group that keeps it on the label, so the objects keep their distances.
-  function clampShift(b, dx, dy) {
-    const P = Geo.PRINTABLE;
+  // A shift for the whole group, so the objects keep their distances: it may go just off the label
+  // or, with inside, stays completely on it.
+  function clampShift(list, dx, dy, inside) {
     const limit = (d, lo, hi) => (lo > hi ? 0 : Math.round(Geo.clamp(d, Math.ceil(lo), Math.max(Math.ceil(lo), Math.floor(hi)))));
-    return { dx: limit(dx, P.x - b.x, P.x + P.w - b.x - b.w), dy: limit(dy, P.y - b.y, P.y + P.h - b.y - b.h) };
+    const P = Geo.PRINTABLE, b = bounds(list);
+    const l = inside ? { x0: P.x, x1: P.x + P.w - b.w, y0: P.y, y1: P.y + P.h - b.h } : Geo.limits(b);
+    return { dx: limit(dx, l.x0 - b.x, l.x1 - b.x), dy: limit(dy, l.y0 - b.y, l.y1 - b.y) };
   }
   // starts: copies of the objects as they were when the movement began.
   function moveFrom(starts, dx, dy, mode) {
-    const s = clampShift(bounds(starts), dx, dy);
+    const s = clampShift(starts, dx, dy);
     starts.forEach((from) => {
       const o = get(from.id);
       if (o) { o.x = from.x + s.dx; o.y = from.y + s.dy; Objects.constrain(o); }
@@ -160,12 +165,14 @@ const Editor = (function () {
   function copySelection() {
     const objects = clone(selection()), used = {};
     objects.forEach((o) => { if (o.type === "image" && assets[o.assetId]) used[o.assetId] = assets[o.assetId]; });
-    return objects.length ? { objects, assets: used } : null;
+    return objects.length ? { objects, assets: used, orientation: Geo.getOrientation() } : null;
   }
   // Adds copies and selects them. They go where they were copied, or beside it if that place is taken.
   function paste(data) {
     const list = clone(data.objects), renamed = {};
     if (!list.length) return [];
+    // What hung over the edge may do so again, but not on a label that is turned the other way.
+    const inside = data.orientation !== Geo.getOrientation() || list.every(Objects.isInside);
     Object.entries(data.assets || {}).forEach(([id, url]) => {
       const free = assets[id] === undefined || assets[id] === url;
       renamed[id] = free ? id : "a" + Date.now().toString(36) + (++counter).toString(36);
@@ -175,14 +182,14 @@ const Editor = (function () {
       o.id = "o" + Date.now().toString(36) + (++counter).toString(36);
       if (o.type === "image" && Object.prototype.hasOwnProperty.call(renamed, o.assetId)) o.assetId = renamed[o.assetId];
       const x = o.x, y = o.y;
-      Objects.constrain(o);                               // sizes for this orientation
-      if (list.length > 1) { o.x = x; o.y = y; }          // the group is moved onto the label as a whole
+      Objects.constrain(o, inside);                       // sizes for this orientation
+      if (list.length > 1 || !inside) { o.x = x; o.y = y; }          // the group is moved onto the label as a whole
     });
-    const b = bounds(list), first = list[0];
+    const first = list[0];
     const taken = (s) => state.objects.some((o) => o.type === first.type && o.x === first.x + s.dx && o.y === first.y + s.dy);
-    const shifts = [0, 10, 20, 30, 40, 50, 60, -10, -20, -30, -40, -50, -60].map((d) => clampShift(b, d, d));
+    const shifts = [0, 10, 20, 30, 40, 50, 60, -10, -20, -30, -40, -50, -60].map((d) => clampShift(list, d, d, inside));
     const s = shifts.find((c) => !taken(c)) || shifts[0];
-    list.forEach((o) => { o.x += s.dx; o.y += s.dy; Objects.constrain(o); });
+    list.forEach((o) => { o.x += s.dx; o.y += s.dy; Objects.constrain(o, inside); });
     state.objects = state.objects.concat(list);
     state.selection = list.map((o) => o.id);
     loadSources();
