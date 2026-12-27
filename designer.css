@@ -137,12 +137,23 @@ details > summary {
 }
 .dz-hint { font-size: 12px; color: #555; margin: 0; }
 
-/* Portrait stage: same height as landscape max (274px wide × 457px tall ≈ 760px wide × 456px tall landscape).
+/* Portrait stage: as tall as the window allows, with the hint and print bar beside it instead of below.
+   200px = everything above the stage plus a margin; 700px = side panels plus the print bar column.
    The .portrait class is toggled by canvas-view.js when orientation changes. */
 .dz-stage.portrait {
+  --side: 700px;
   aspect-ratio: 3 / 5;
-  width: auto !important;
-  max-width: 274px !important;
+  width: clamp(274px, min((100vh - 200px) * .6, 100vw - var(--side)), 456px);
+}
+@media (max-width: 1000px) { .dz-stage.portrait { --side: 450px; } }   /* no right panel */
+@media (min-width: 701px) {
+  .dz-center:has(> .dz-stage.portrait) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: auto auto 1fr;
+    column-gap: 20px;
+  }
+  .dz-center > .dz-stage.portrait { grid-row: 1 / span 3; }
 }
 
 /* Empty-canvas hint — shown when no objects are on the label */
