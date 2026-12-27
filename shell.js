@@ -137,7 +137,9 @@ const Shell = (function () {
   el.connect.addEventListener("click", onConnect);
   el.disconnect.addEventListener("click", onDisconnect);
   el.tabs.forEach((b) => b.addEventListener("click", () => setMode(b.dataset.mode)));
-  window.addEventListener("hashchange", () => setMode(location.hash === "#designer" ? "designer" : "basic"));
+  window.addEventListener("hashchange", () => {
+    if (location.hash !== "#guide") setMode(location.hash === "#designer" ? "designer" : "basic");      // #guide: see guide.js
+  });
 
   function start() {
     if (!Niimbot.isSupported()) {

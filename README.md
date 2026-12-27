@@ -4,14 +4,19 @@ Design and print labels on a **NIIMBOT B1** from your browser, over Bluetooth. N
 
 I built this after watching a friend try to print jam-jar labels with the official phone app. This is the tool I wished they had.
 
-**Use it online:** `https://huseyinncol-ux.github.io/niimbot-label-printer/`  
-Needs **Google Chrome** (Mac, Windows, Linux, ChromeOS, Android). Safari and iPhone do not support Web Bluetooth.
+### [Open the label printer](https://huseyinncol-ux.github.io/niimbot-label-printer/) · [Read the guide](https://huseyinncol-ux.github.io/niimbot-label-printer/#guide)
+
+Needs **Google Chrome** (Mac, Windows, Linux, ChromeOS, Android). Safari and iPhone do not support Web Bluetooth. You can design, save and export labels without a printer.
+
+![The Designer with a jam label: text, QR code, barcode, icon and border](docs/designer.png)
 
 ---
 
 ## Two modes
 
 **Basic** — type text, pick size, bold, alignment, copies, print. Fastest way to a label. Your last text is still there next time.
+
+![Basic mode: text and settings on the left, the exact print preview on the right](docs/basic.png)
 
 **Designer** — drag-and-drop editor for 50 × 30 mm labels (landscape or portrait):
 
@@ -26,7 +31,9 @@ Needs **Google Chrome** (Mac, Windows, Linux, ChromeOS, Android). Safari and iPh
 - Batch printing with a counter `{n}`, or one label per row of a CSV file or a table pasted from Excel; dates `{date}` or `{date:DD MMM YYYY}` are filled in when printing (both work in text, QR codes and barcodes)
 - Templates, saved designs, logo library, export as PNG / PDF
 
-The interface is in English and Turkish. It follows your browser; the button at the top right switches.
+The interface is in English and Turkish. It follows your browser; the button at the top right switches. The **Guide** button next to it explains every feature, in both languages:
+
+![The guide, opened over the Designer](docs/guide.png)
 
 Everything is stored in your own browser. Nothing is uploaded anywhere, and fonts are included, so no other site is contacted. Use **My designs → Back up…** to save your designs and logos to a file, and **Restore…** to bring them back on any computer. Restoring never replaces what is already there.
 
@@ -57,6 +64,8 @@ then open `http://localhost:8080/`.
 1. Save your list as CSV, or copy the cells in Excel or Google Sheets. The first row must hold the column names, for example `Name;Price;Barcode`.
 2. On the label, put a column name in braces where its value belongs: `{Name}`, `{Price}`. This works in texts, QR codes and barcodes.
 3. Click **Batch print… → CSV / table**, choose the file or paste the cells, and step through the preview.
+
+![Batch print: a table with three products and the preview of the first label](docs/batch.png)
 
 All labels are checked before the first one is printed. After a stop, use **Start at row** to continue.
 
@@ -94,6 +103,8 @@ index.html, style.css, designer.css   page and styles
 i18n.js, lang-tr.js    language switch, Turkish texts
 shell.js     printer bar, mode switch, shared print routine
 basic.js     Basic mode
+guide.js     the guide, in both languages
+docs/        pictures for this page
 label.js, printer.js   Basic rendering and B1 settings
 designer/    Designer mode modules (editor, renderer, QR, barcode, icons, ...)
 tests/       browser tests: open http://localhost:8080/tests/

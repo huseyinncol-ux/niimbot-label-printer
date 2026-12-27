@@ -448,6 +448,24 @@
     const icons = Object.values(await (await fetch("vendor/icons.json")).json()).flatMap((c) => Object.keys(c));
     equal(icons.filter((n) => !LANG_TR.icons[n]), []);
   });
+  await test("the guide has the same sections in both languages and names only real buttons", () => {
+    const [en, tr] = [Guide.SECTIONS.en, Guide.SECTIONS.tr], named = (list) => list.map(([, , html]) => [...new Set(html.match(/\[\[.+?\]\]/g))].sort());
+    equal(en.map((s) => s[0]), tr.map((s) => s[0])); equal(named(en), named(tr));
+    equal(named(en).flat().map((x) => x.slice(2, -2)).filter((k) => !(k in LANG_TR.texts)), []);
+  });
+  await test("the guide opens in the current language and leaves the label alone", async () => {
+    const o = Editor.add(Objects.create("text")), titles = () => [...document.querySelectorAll("#helpBody h3")].map((h) => h.textContent);
+    const key = (k) => document.body.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true }));
+    try {
+      $("btnGuide").click(); equal([$("help").open, location.hash], [true, "#guide"]); equal(titles(), Guide.SECTIONS.en.map((s) => s[1]));
+      key("Delete"); equal(Editor.objects().length, 1);
+      $("helpNav").lastChild.click(); assert($("helpBody").scrollTop > 200, "did not scroll");
+      $("helpClose").click(); equal([$("help").open, location.hash, Editor.selected().id], [false, "#designer", o.id]);
+      Lang.missing.clear(); Lang.set("tr"); location.hash = "#guide"; await until(() => $("help").open);
+      equal($("modeDesigner").hidden, false); equal(titles(), Guide.SECTIONS.tr.map((s) => s[1]));
+      assert(!/\[\[|\]\]/.test($("helpBody").textContent)); equal([...Lang.missing], []);
+    } finally { $("helpClose").click(); Lang.set("en"); }
+  });
   await test("Turkish: switching translates everything and loses nothing", async () => {
     const o = Editor.add(Objects.create("text", { text: "fi ffi Işık İĞÜŞ", font: "roboto" })); Editor.setOrientation("portrait");
     const drawn = bitmap().toDataURL(), before = copy(Editor.objects()), wasDirty = Editor.state.dirty;

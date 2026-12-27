@@ -19,6 +19,7 @@
       <span id="printerStatus" data-dyn>Printer: not connected</span>
       <button id="btnConnect" type="button">Connect printer</button>
       <button id="btnDisconnect" type="button" disabled>Disconnect</button>
+      <button id="btnGuide" type="button">Guide</button>
       <button id="btnLang" type="button" data-dyn></button>
     </div>
   </header>
@@ -262,6 +263,17 @@
     </div>
   </dialog>
 
+  <dialog id="help" class="help" aria-labelledby="helpTitle">
+    <div class="help-head">
+      <h2 id="helpTitle">Guide</h2>
+      <button id="helpClose" type="button" aria-label="Close">✕</button>
+    </div>
+    <div class="help-main">
+      <nav id="helpNav" data-dyn></nav>
+      <div id="helpBody" data-dyn tabindex="0"></div>
+    </div>
+  </dialog>
+
   <!-- language first: the other scripts use it -->
   <script src="lang-tr.js"></script>
   <script src="i18n.js"></script>
@@ -299,6 +311,7 @@
   <script src="designer/batch.js"></script>
   <script src="designer/designer.js"></script>
 
+  <script src="guide.js"></script>
   <script src="boot.js"></script>
 </body>
 </html>

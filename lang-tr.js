@@ -14,6 +14,7 @@ const LANG_TR = {
     "connected (Niimbot B1, %1)": "bağlı (Niimbot B1, %1)",
     "connected (%1, model not confirmed)": "bağlı (%1, model doğrulanamadı)",
     "Connect printer": "Yazıcıya bağlan",
+    "Guide": "Kılavuz",
     "Disconnect": "Bağlantıyı kes",
     "Choose your printer in the Bluetooth window…": "Bluetooth penceresinden yazıcınızı seçin…",
     "Connected.": "Bağlandı.",
