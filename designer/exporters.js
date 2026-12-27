@@ -1,6 +1,6 @@
 /* exporters.js — save the finished label as PNG or PDF. Both contain the exact black/white
- * 400 x 240 dot label (50 x 30 mm at 203 dpi). The PDF is written by hand: one page of exactly
- * 50 x 30 mm holding a 1-bit image, so no extra library is needed. */
+ * label at 203 dpi (50 x 30 mm, or 30 x 50 mm in portrait). The PDF is written by hand: one page
+ * of exactly the label size holding a 1-bit image, so no extra library is needed. */
 const Exporters = (function () {
   "use strict";
 
@@ -23,7 +23,7 @@ const Exporters = (function () {
     }, "image/png"));
   }
 
-  // Build the bytes of a one-page PDF (50 x 30 mm) containing the 1-bit canvas.
+  // Build the bytes of a one-page PDF (the size of the label) containing the 1-bit canvas.
   function pdfBytes(canvas) {
     const w = canvas.width, h = canvas.height;
     const d = canvas.getContext("2d").getImageData(0, 0, w, h).data;
@@ -32,7 +32,8 @@ const Exporters = (function () {
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       if (d[(y * w + x) * 4] >= 128) raw[y * rowBytes + (x >> 3)] |= 0x80 >> (x & 7);
     }
-    const PW = (50 / 25.4 * 72).toFixed(3), PH = (30 / 25.4 * 72).toFixed(3);
+    const portrait = h > w;
+    const PW = ((portrait ? 30 : 50) / 25.4 * 72).toFixed(3), PH = ((portrait ? 50 : 30) / 25.4 * 72).toFixed(3);
     const enc = new TextEncoder();
     const chunks = [], offsets = [];
     let length = 0;

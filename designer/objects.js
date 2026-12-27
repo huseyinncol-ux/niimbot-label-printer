@@ -54,12 +54,15 @@ const Objects = (function () {
     return out;
   }
 
+  // Sizes measured before a web font arrived are wrong afterwards.
+  function clearTextCache() { layoutCache.clear(); }
+
   /* ---- QR geometry: size is whole modules, caption may widen the box ---- */
   function qrInfo(o) {
     let q = QR.build(o.content, o.ecc);
     let status = !o.content ? "empty" : !q ? "toolong" : "ok";
-    // Even at the smallest scannable module size, a code taller than the printable area cannot be used.
-    if (q && (q.n + 2 * QR.QUIET) * QR.MIN_MODULE > Geo.PRINTABLE.h) { q = null; status = "toolong"; }
+    // Even at the smallest scannable module size, a code larger than the printable area cannot be used.
+    if (q && (q.n + 2 * QR.QUIET) * QR.MIN_MODULE > Math.min(Geo.PRINTABLE.w, Geo.PRINTABLE.h)) { q = null; status = "toolong"; }
     const n = q ? q.n : 21;
     const unit = n + 2 * QR.QUIET;
     const m = Math.max(QR.MIN_MODULE, o.moduleSize | 0);
@@ -72,7 +75,7 @@ const Objects = (function () {
 
   function box(o) {
     switch (o.type) {
-      case "text": return { x: o.x, y: o.y, w: o.w, h: textLayout(o.text, o.fontSize, o.bold, o.w).height };
+      case "text": return { x: o.x, y: o.y, w: o.w, h: textLayout(o.text, o.fontSize, o.bold, o.w, o.font).height };
       case "line": return o.orient === "h"
         ? { x: o.x, y: o.y, w: o.length, h: o.thickness }
         : { x: o.x, y: o.y, w: o.thickness, h: o.length };
@@ -115,7 +118,9 @@ const Objects = (function () {
         Object.assign(o, props); Object.assign(o, centered(o.w, o.h)); break;
       case "barcode":
         o = { type, format: "CODE128", content: "HELLO-2026", w: 240, h: 72, showText: true, rotation: 0 };
-        Object.assign(o, props); Object.assign(o, centered(o.w, o.h)); break;
+        Object.assign(o, props);
+        o.w = Math.max(o.w, Barcode.minWidth(o.format, o.content, Geo.PRINTABLE.w));   // before centring
+        Object.assign(o, centered(o.w, o.h)); break;
       default: throw new Error("Unknown object type: " + type);
     }
     o.id = uid("o");
@@ -146,37 +151,46 @@ const Objects = (function () {
     rounded: { style: "solid", thickness: 2, radius: 24 },
   };
 
+  // An object lying on its side runs along the label's other dimension.
+  function isSideways(o) {
+    const rot = (((o.rotation || 0) % 180) + 180) % 180;
+    return rot > 45 && rot < 135;
+  }
+  function barcodeMinW(o) { return Barcode.minWidth(o.format, o.content, isSideways(o) ? Geo.PRINTABLE.h : Geo.PRINTABLE.w); }
+
   /* ---- keep every object valid and inside the printable area ---- */
   function constrain(o) {
     const r = Math.round;
+    const P = Geo.PRINTABLE, sideways = isSideways(o);
+    const maxW = sideways ? Math.max(P.w, P.h) : P.w, maxH = sideways ? Math.max(P.w, P.h) : P.h;
     o.x = r(o.x); o.y = r(o.y);
     switch (o.type) {
       case "text":
-        o.w = Geo.clamp(r(o.w), 20, Geo.PRINTABLE.w);
+        o.w = Geo.clamp(r(o.w), 20, maxW);
         o.fontSize = Geo.clamp(Math.round(o.fontSize * 2) / 2, 4, 120);
         break;
       case "image": case "shape": case "border": case "icon":
-        o.w = Geo.clamp(r(o.w), MIN[o.type], Geo.PRINTABLE.w);
-        o.h = Geo.clamp(r(o.h), MIN[o.type], Geo.PRINTABLE.h);
+        o.w = Geo.clamp(r(o.w), MIN[o.type], maxW);
+        o.h = Geo.clamp(r(o.h), MIN[o.type], maxH);
         if (o.type === "border") { o.thickness = Geo.clamp(r(o.thickness), 1, 12); o.radius = Geo.clamp(r(o.radius), 0, 80); }
         if (o.type === "shape" || o.type === "icon") o.strokeWidth = Geo.clamp(r(o.strokeWidth), 1, 12);
         break;
       case "line":
         o.thickness = Geo.clamp(r(o.thickness), 1, 12);
-        o.length = Geo.clamp(r(o.length), 4, o.orient === "h" ? Geo.PRINTABLE.w : Geo.PRINTABLE.h);
+        o.length = Geo.clamp(r(o.length), 4, o.orient === "h" ? maxW : maxH);
         break;
       case "qr":
         o.moduleSize = Geo.clamp(r(o.moduleSize), QR.MIN_MODULE, 16);
         o.captionSize = Geo.clamp(r(o.captionSize), 5, 24);
         while (o.moduleSize > QR.MIN_MODULE) {            // shrink until the code fits on the label
           const b = box(o);
-          if (b.w <= Geo.PRINTABLE.w && b.h <= Geo.PRINTABLE.h) break;
+          if (b.w <= maxW && b.h <= maxH) break;
           o.moduleSize--;
         }
         break;
       case "barcode":
-        o.w = Geo.clamp(r(o.w), (typeof Barcode !== "undefined" ? Barcode.MIN_W[o.format] || 60 : 60), Geo.PRINTABLE.w);
-        o.h = Geo.clamp(r(o.h), (typeof Barcode !== "undefined" ? Barcode.MIN_H : 40), Geo.PRINTABLE.h);
+        o.w = Geo.clamp(r(o.w), (typeof Barcode !== "undefined" ? barcodeMinW(o) : 60), maxW);
+        o.h = Geo.clamp(r(o.h), (typeof Barcode !== "undefined" ? Barcode.MIN_H : 40), maxH);
         break;
     }
     // Normalise rotation to 0–359 for all object types
@@ -222,5 +236,5 @@ const Objects = (function () {
     }
   }
 
-  return { FONT, FONTS, fontCss, fontString, textLayout, qrInfo, box, rotatedAABB, create, constrain, hit, label, BORDER_PRESETS, MIN };
+  return { FONT, FONTS, fontCss, fontString, textLayout, clearTextCache, barcodeMinW, qrInfo, box, rotatedAABB, create, constrain, hit, label, BORDER_PRESETS, MIN };
 })();

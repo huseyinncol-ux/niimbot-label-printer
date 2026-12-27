@@ -142,8 +142,10 @@ const CanvasView = (function () {
     if (snapOn() && !e.altKey) {
       const others = Editor.objects()
         .filter((o) => o.id !== drag.id && o.type !== "border")
-        .map(Objects.box);
-      result = Snap.compute(b, others, SNAP_DISTANCE);
+        .map(Objects.rotatedAABB);
+      // Align what is visible: the outline of the turned object, not its unrotated box.
+      const visible = Objects.rotatedAABB(Object.assign({}, drag.start, { x: b.x, y: b.y }));
+      result = Snap.compute(visible, others, SNAP_DISTANCE);
       b.x += result.dx; b.y += result.dy;
     }
     const pos = Geo.clampPos(b, Editor.get(drag.id) && (Editor.get(drag.id).rotation || 0));
@@ -163,14 +165,8 @@ const CanvasView = (function () {
   function init() {
     canvas  = document.getElementById("dzCanvas");
     overlay = document.getElementById("dzOverlay");
-    overlay.innerHTML = "";
+    buildOverlay();
 
-    place(div("dz-dead", overlay), { x: 0, y: 0, w: Geo.HEAD_X, h: Geo.PAPER_H });
-    place(div("dz-dead", overlay), { x: Geo.PAPER_W - Geo.HEAD_X, y: 0, w: Geo.HEAD_X, h: Geo.PAPER_H });
-    place(div("dz-margin", overlay), Geo.PRINTABLE);
-    guideLayer = div("dz-guides", overlay);
-    selBox = div("dz-sel", overlay);
-    selBox.hidden = true;
 
     overlay.addEventListener("pointerdown",  onDown);
     overlay.addEventListener("pointermove",  onMove);
@@ -187,6 +183,20 @@ const CanvasView = (function () {
     refresh();
   }
 
+  function buildOverlay() {
+    const W = Geo.PAPER_W, H = Geo.PAPER_H, X = Geo.HEAD_X;
+    // The strips the print head cannot reach: left and right, or top and bottom in portrait.
+    const dead = Geo.getOrientation() === "portrait"
+      ? [{ x: 0, y: 0, w: W, h: X }, { x: 0, y: H - X, w: W, h: X }]
+      : [{ x: 0, y: 0, w: X, h: H }, { x: W - X, y: 0, w: X, h: H }];
+    overlay.innerHTML = "";
+    dead.forEach((b) => place(div("dz-dead", overlay), b));
+    place(div("dz-margin", overlay), Geo.PRINTABLE);
+    guideLayer = div("dz-guides", overlay);
+    selBox = div("dz-sel", overlay);
+    selBox.hidden = true;
+  }
+
   function rebuildOverlay() {
     // Update canvas dimensions to match the new orientation, and
     // toggle the .portrait CSS class so the stage uses the right size.
@@ -194,13 +204,7 @@ const CanvasView = (function () {
     canvas.height = Geo.PAPER_H;
     const stage = document.getElementById("dzStage");
     if (stage) stage.classList.toggle("portrait", Geo.getOrientation() === "portrait");
-    overlay.innerHTML = "";
-    place(div("dz-dead", overlay), { x: 0, y: 0, w: Geo.HEAD_X, h: Geo.PAPER_H });
-    place(div("dz-dead", overlay), { x: Geo.PAPER_W - Geo.HEAD_X, y: 0, w: Geo.HEAD_X, h: Geo.PAPER_H });
-    place(div("dz-margin", overlay), Geo.PRINTABLE);
-    guideLayer = div("dz-guides", overlay);
-    selBox = div("dz-sel", overlay);
-    selBox.hidden = true;
+    buildOverlay();
   }
 
   return { init, refresh, toDesign };

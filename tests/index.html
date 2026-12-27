@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Label Printer tests</title>
+<style>body{font:14px system-ui;margin:24px}iframe{width:1200px;height:700px;border:1px solid #ccc}</style></head>
+<body>
+<h1>Label Printer tests</h1>
+<pre id="results">Running…</pre>
+<iframe id="app" src="../index.html#designer"></iframe>
+<script>
+  // The app's modules are page-level constants, so the tests run inside the app's own page.
+  document.getElementById("app").addEventListener("load", (e) => {
+    const s = e.target.contentDocument.createElement("script");
+    s.src = "tests/tests.js";
+    e.target.contentDocument.body.appendChild(s);
+  }, { once: true });
+</script>
+</body>
+</html>

@@ -18,7 +18,7 @@ const Editor = (function () {
 
   const on = (evt, fn) => { (handlers[evt] = handlers[evt] || []).push(fn); };
   const emit = (evt, arg) => (handlers[evt] || []).forEach((fn) => { try { fn(arg); } catch (e) { console.error(e); } });
-  const snapshot = () => JSON.stringify(state.objects);
+  const snapshot = () => JSON.stringify({ orientation: Geo.getOrientation(), objects: state.objects });
   const get = (id) => state.objects.find((o) => o.id === id) || null;
   const selected = () => get(state.selectedId);
   const clone = (o) => JSON.parse(JSON.stringify(o));
@@ -41,10 +41,14 @@ const Editor = (function () {
     return true;
   }
   function restore() {
-    state.objects = JSON.parse(hist[hidx]);
+    const s = JSON.parse(hist[hidx]);
+    const turned = s.orientation !== Geo.getOrientation();
+    Geo.setOrientation(s.orientation);
+    state.objects = s.objects;
     if (state.selectedId && !get(state.selectedId)) state.selectedId = null;
     loadSources();
     setDirty(true);
+    if (turned) emit("orientationchange");
     emit("change"); emit("select"); emit("history");
   }
   function undo() { commit(); if (hidx > 0) { hidx--; restore(); } }
@@ -143,45 +147,32 @@ const Editor = (function () {
 
   /* ---------- orientation ---------- */
   function setOrientation(newOri) {
-    const cur = Geo.getOrientation();
-    if (newOri === cur) return;
+    if (newOri === Geo.getOrientation()) return;
+    commit();                                   // keep a pending edit as its own undo step
 
-    // Capture old paper height BEFORE switching (needed for coordinate mapping).
-    const oldH = Geo.PAPER_H;
+    // The design turns with the label: 90° CW into portrait, 90° CCW back into landscape,
+    // so switching there and back restores it. Objects turn around their own centre; their
+    // width and height stay as they are, only the rotation changes. Lines and borders swap
+    // their dimensions instead, which looks the same and keeps them unrotated.
+    const toPortrait = newOri === "portrait";
+    const oldW = Geo.PAPER_W, oldH = Geo.PAPER_H;
+    Geo.setOrientation(newOri);                 // first, so constrain() uses the new bounds
 
-    // Switch Geo FIRST so Objects.constrain uses the NEW orientation's printable bounds.
-    Geo.setOrientation(newOri);
-
-    // 90 degree CW coordinate mapping:
-    //   new_x = oldH - by - bh
-    //   new_y = bx
-    //   new_w = bh  (dimensions swap; text keeps original w so text does not collapse)
-    //   new_h = bw
-    // Verification with border (8,8,384,224): new_x = 240-8-224 = 8, new_y = 8 OK.
     state.objects.forEach((o) => {
       const b = Objects.box(o);
-      const newX   = Math.round(oldH - b.y - b.h);
-      const newY   = Math.round(b.x);
-      const newRot = ((o.rotation || 0) + 90) % 360;
-
-      if (o.type === "border") {
-        // Borders always frame the full label — snap to new printable area.
-        o.x = Geo.PRINTABLE.x; o.y = Geo.PRINTABLE.y;
-        o.w = Geo.PRINTABLE.w; o.h = Geo.PRINTABLE.h;
-        o.rotation = 0;
-      } else if (o.type === "line") {
-        o.orient = o.orient === "h" ? "v" : "h";
-        o.length = o.orient === "h" ? b.w : b.h;
-        o.x = newX; o.y = newY; o.rotation = newRot;
-      } else if (o.type === "text") {
-        o.w = Math.min(b.w, Geo.PRINTABLE.w);
-        o.x = newX; o.y = newY; o.rotation = newRot;
-      } else if (o.type !== "qr") {
-        o.w = b.h; o.h = b.w;
-        o.x = newX; o.y = newY; o.rotation = newRot;
+      const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
+      const nx = toPortrait ? oldH - cy : cy, ny = toPortrait ? cx : oldW - cx;
+      let w = b.w, h = b.h;
+      if (o.type === "line" || o.type === "border") {
+        w = b.h; h = b.w;
+        if (o.type === "line") o.orient = o.orient === "h" ? "v" : "h";
+        else { o.w = w; o.h = h; }
       } else {
-        o.x = newX; o.y = newY; o.rotation = newRot;
+        o.rotation = ((o.rotation || 0) + (toPortrait ? 90 : 270)) % 360;
       }
+      // Half dots are rounded in opposite directions so that a round trip does not drift.
+      o.x = toPortrait ? Math.floor(nx - w / 2) : Math.ceil(nx - w / 2);
+      o.y = Math.floor(ny - h / 2);
       Objects.constrain(o);
     });
 
@@ -189,28 +180,35 @@ const Editor = (function () {
     emit("orientationchange");
     emit("change");
     emit("select");
-    emit("meta");
   }
   function getOrientation() { return Geo.getOrientation(); }
 
   /* ---------- documents ---------- */
   function serialize() {
+    commit();          // a pending edit belongs to what is saved, and must not mark it unsaved later
     const used = {};
     state.objects.forEach((o) => { if (o.type === "image" && assets[o.assetId]) used[o.assetId] = assets[o.assetId]; });
-    return { id: state.designId, name: state.designName, objects: clone(state.objects), assets: used };
+    return { id: state.designId, name: state.designName, orientation: Geo.getOrientation(), objects: clone(state.objects), assets: used };
   }
   function newDoc() {
     state.objects = []; state.selectedId = null; state.designId = null; state.designName = "Untitled label"; state.dirty = false;
     Geo.setOrientation("landscape");
     resetHistory(); emit("change"); emit("select"); emit("meta"); emit("orientationchange");
   }
+  // Designs saved before the orientation was stored: anything below the landscape paper means portrait.
+  function guessOrientation(objects) {
+    const below = objects.some((o) => { const b = Objects.rotatedAABB(o); return b.y + b.h > 240 && b.x + b.w <= 240; });
+    return below ? "portrait" : "landscape";
+  }
   function loadDoc(doc) {
     state.objects = clone(doc.objects || []);
+    Geo.setOrientation(doc.orientation || guessOrientation(state.objects));
     Object.assign(assets, doc.assets || {});
     state.selectedId = null; state.designId = doc.id || null; state.designName = doc.name || "Untitled label"; state.dirty = false;
     loadSources();
-    resetHistory(); emit("change"); emit("select"); emit("meta");
+    resetHistory(); emit("orientationchange"); emit("change"); emit("select"); emit("meta");
   }
+  function hasUnsavedChanges() { commit(); return state.dirty; }
   function markSaved(id) { state.designId = id; setDirty(false); }
   function setName(name) { state.designName = name; setDirty(true); }
 
@@ -225,7 +223,7 @@ const Editor = (function () {
   return {
     state, assets, sources, on, get, selected, select, add, update, remove, duplicate, reorder, center, hitTest,
     commit, undo, redo, canUndo, canRedo, addImage, sourceAspect, loadSources,
-    serialize, newDoc, loadDoc, markSaved, setName, setOrientation, getOrientation,
-    objects: () => state.objects, renderPaper, renderBitmap, paperCanvas,
+    serialize, newDoc, loadDoc, hasUnsavedChanges, markSaved, setName, setOrientation, getOrientation,
+    objects: () => state.objects, refresh: () => emit("change"), renderPaper, renderBitmap, paperCanvas,
   };
 })();

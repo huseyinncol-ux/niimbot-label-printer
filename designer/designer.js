@@ -143,7 +143,7 @@ const Designer = (function () {
       info.appendChild(name); info.appendChild(when);
       const actions = document.createElement("div"); actions.className = "dz-design-actions";
       const open = document.createElement("button"); open.type = "button"; open.textContent = "Open";
-      open.addEventListener("click", () => { Editor.loadDoc(d); $("dzName").value = d.name; say("Design loaded."); renderDesignList(); });
+      open.addEventListener("click", () => { if (!mayDiscard()) return; Editor.loadDoc(d); $("dzName").value = d.name; say("Design loaded."); renderDesignList(); });
       const dup = document.createElement("button"); dup.type = "button"; dup.textContent = "Duplicate";
       dup.addEventListener("click", () => { const r = Store.duplicateDesign(d.id); if (r.ok) renderDesignList(); else say(r.error, true); });
       const del = document.createElement("button"); del.type = "button"; del.textContent = "Delete";
@@ -161,9 +161,10 @@ const Designer = (function () {
     $("dzUndo").disabled = !Editor.canUndo();
     $("dzRedo").disabled = !Editor.canRedo();
   }
+  function mayDiscard() { return !Editor.hasUnsavedChanges() || confirm("Discard unsaved changes?"); }
   function updateMeta() {
     const name = Editor.state.designName, dirty = Editor.state.dirty;
-    $("dzName").value = name;
+    if (document.activeElement !== $("dzName")) $("dzName").value = name;   // do not refill while typing
     $("dzDirty").textContent = dirty ? "(unsaved)" : "";
   }
   function wireMeta() {
@@ -172,9 +173,11 @@ const Designer = (function () {
     $("dzUndo").addEventListener("click", () => Editor.undo());
     $("dzRedo").addEventListener("click", () => Editor.redo());
     $("dzName").addEventListener("input", () => Editor.setName($("dzName").value || "Untitled label"));
+    $("dzName").addEventListener("blur", () => { $("dzName").value = Editor.state.designName; });
+    window.addEventListener("beforeunload", (e) => { if (Editor.hasUnsavedChanges()) { e.preventDefault(); e.returnValue = ""; } });
     // Save button is wired in wireSaveConfirm() with visual confirmation.
     $("dzNew").addEventListener("click", () => {
-      if (Editor.state.dirty && !confirm("Discard unsaved changes?")) return;
+      if (!mayDiscard()) return;
       Editor.newDoc(); say("New label started.");
     });
   }
@@ -193,7 +196,9 @@ const Designer = (function () {
     document.addEventListener("keydown", (e) => {
       if ($("modeDesigner").hidden) return;
       const o = Editor.selected();
-      if (document.activeElement && document.activeElement.closest("#dzProps")) return;
+      // Keys typed into a field, or while the icon picker is open, are not meant for the label.
+      const a = document.activeElement;
+      if (a && a.closest('#dzProps, .dz-icon-overlay, textarea, select, input:not([type="checkbox"])')) return;
       if ((e.key === "Delete" || e.key === "Backspace") && o) { e.preventDefault(); Editor.remove(o.id); return; }
       if ((e.key === "z" || e.key === "Z") && (e.metaKey || e.ctrlKey)) { e.preventDefault(); e.shiftKey ? Editor.redo() : Editor.undo(); }
       if (o && ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)) {
@@ -211,16 +216,17 @@ const Designer = (function () {
     Shell.onState(updatePrintButton);
     Shell.setSink("designer", say);
     $("dzPrint").addEventListener("click", () => {
+      if (usesCounter()) { say("This label contains the counter {n}. Use Batch print… to print it.", true); return; }
       const copies = clampInt($("dzCopies").value, 1, 99, 1);
       $("dzCopies").value = copies;
-      Shell.print(Editor.renderBitmap(), {
+      Shell.print(renderWithSubstitutions({}), {
         copies, density: clampInt($("dzDensity").value, 1, 5, 3),
         onMessage: say,
         doneText: copies === 1 ? "Printed 1 label." : `Printed ${copies} labels.`,
       });
     });
-    $("dzExportPng").addEventListener("click", () => Exporters.png(Editor.paperCanvas(), Editor.state.designName).catch((e) => say(e.message, true)));
-    $("dzExportPdf").addEventListener("click", () => Exporters.pdf(Editor.paperCanvas(), Editor.state.designName).catch((e) => say(e.message, true)));
+    $("dzExportPng").addEventListener("click", () => Exporters.png(exportCanvas(), Editor.state.designName).catch((e) => say(e.message, true)));
+    $("dzExportPdf").addEventListener("click", () => Exporters.pdf(exportCanvas(), Editor.state.designName).catch((e) => say(e.message, true)));
   }
 
   /* ---------- empty-canvas hint ---------- */
@@ -250,63 +256,88 @@ const Designer = (function () {
   }
 
   /* ---------- batch print ---------- */
-  function wireBatchPrint() {
-    $("dzBatchPrint").addEventListener("click", () => {
-      const start = parseInt(prompt("Start number:", "1"), 10);
-      if (Number.isNaN(start)) return;
-      const end = parseInt(prompt("End number:", "10"), 10);
-      if (Number.isNaN(end) || end < start) { say("Invalid range.", true); return; }
-      const step = parseInt(prompt("Step (usually 1):", "1"), 10) || 1;
-      if (!Shell.isConnected()) { say("Connect the printer first.", true); return; }
-      const count = Math.ceil((end - start + 1) / step);
-      if (!confirm(`Print ${count} labels with counter from ${start} to ${end}?`)) return;
-      (async () => {
-        for (let n = start; n <= end; n += step) {
-          say(`Printing ${n} of ${end}…`);
-          const canvas = renderWithSubstitutions({ n });
-          await new Promise((resolve, reject) => {
-            Shell.print(canvas, {
-              copies: 1,
-              density: parseInt($("dzDensity").value, 10) || 3,
-              onMessage: (msg, err) => { if (err) reject(new Error(msg)); },
-              doneText: "",
-            }).then(resolve).catch(reject);
-          });
-          if (n + step <= end) await new Promise(r => setTimeout(r, 300));
-        }
-        say(`Done. Printed ${count} labels.`);
-      })().catch((e) => say(e.message, true));
+  let batch = null;          // { stop } while a batch is running
+  const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+
+  function printOne(canvas) {
+    return new Promise((resolve, reject) => {
+      Shell.print(canvas, {
+        copies: 1,
+        density: clampInt($("dzDensity").value, 1, 5, 3),
+        onMessage: (msg, err) => { if (err) reject(new Error(msg)); },
+        doneText: "",
+      }).then(resolve, reject);
     });
   }
 
-  function renderWithSubstitutions(vars) {
-    // Clone objects, substitute {n} and {date:format} placeholders in text content.
-    const origObjects = Editor.objects().map(o => JSON.parse(JSON.stringify(o)));
-    const substituted = origObjects.map((o) => {
-      if (o.type === "text" && o.text && vars) {
-        let t = o.text;
-        if (vars.n != null) t = t.replace(/\{n\}/g, String(vars.n));
-        t = t.replace(/\{date:([^}]+)\}/g, (_, fmt) => formatDate(new Date(), fmt));
-        t = t.replace(/\{date\}/g, formatDate(new Date(), "YYYY-MM-DD"));
-        o.text = t;
+  async function runBatch(start, end, step, count) {
+    const btn = $("dzBatchPrint"), original = btn.textContent;
+    const job = batch = { stop: false };
+    let printed = 0;
+    btn.textContent = "Stop batch";
+    try {
+      for (let n = start; n <= end; n += step) {
+        while (Shell.isBusy() && !job.stop) await pause(200);   // a single print was started in between
+        if (job.stop) break;
+        say(`Printing ${n} of ${end}…`);
+        await printOne(renderWithSubstitutions({ n }));
+        printed++;
+        if (n + step <= end) await pause(300);
       }
-      return o;
-    });
-    const canvas = ImageProc.newCanvas(Geo.PAPER_W, Geo.PAPER_H);
-    Render.renderPaper(canvas, substituted, { sources: Editor.sources });
-    ImageProc.thresholdCanvas(canvas.getContext("2d", {willReadFrequently:true}), Geo.PAPER_W, Geo.PAPER_H);
-    const bmp = ImageProc.newCanvas(Geo.BITMAP_W, Geo.BITMAP_H);
-    if (Geo.getOrientation() === "portrait") {
-      const ctx2 = bmp.getContext("2d");
-      ctx2.translate(Geo.PAPER_H, 0);
-      ctx2.rotate(Math.PI / 2);
-      ctx2.drawImage(canvas, 0, 0);
-      const cropped = ImageProc.newCanvas(Geo.BITMAP_W, Geo.BITMAP_H);
-      cropped.getContext("2d").drawImage(bmp, Geo.HEAD_X, 0, Geo.BITMAP_W, Geo.BITMAP_H, 0, 0, Geo.BITMAP_W, Geo.BITMAP_H);
-      return cropped;
+      say(job.stop ? `Stopped. Printed ${printed} of ${count} labels.` : `Done. Printed ${printed} labels.`);
+    } catch (e) {
+      say(`${e.message} (${printed} of ${count} labels were printed.)`, true);
+    } finally {
+      batch = null;
+      btn.textContent = original;
     }
-    bmp.getContext("2d").drawImage(canvas, Geo.HEAD_X, 0, Geo.BITMAP_W, Geo.BITMAP_H, 0, 0, Geo.BITMAP_W, Geo.BITMAP_H);
-    return bmp;
+  }
+
+  function wireBatchPrint() {
+    $("dzBatchPrint").addEventListener("click", () => {
+      if (batch) { batch.stop = true; say("Stopping after the current label…"); return; }
+      const ask = (question, def) => { const v = prompt(question, def); return v === null ? null : parseInt(v, 10); };
+      const start = ask("Start number:", "1"); if (start === null) return;
+      const end = ask("End number:", "10"); if (end === null) return;
+      const step = ask("Step (usually 1):", "1"); if (step === null) return;
+      if (Number.isNaN(start) || Number.isNaN(end) || end < start) { say("Invalid range.", true); return; }
+      if (Number.isNaN(step) || step < 1) { say("The step must be 1 or more.", true); return; }
+      if (!Shell.isConnected()) { say("Connect the printer first.", true); return; }
+      const count = Math.floor((end - start) / step) + 1;
+      if (!confirm(`Print ${count} labels with counter from ${start} to ${end}?`)) return;
+      runBatch(start, end, step, count);
+    });
+  }
+
+  /* ---------- placeholders: {n}, {date}, {date:FORMAT} ---------- */
+  const PLACEHOLDER_FIELDS = { text: ["text"], qr: ["content", "captionText"], barcode: ["content"] };
+
+  function fillIn(text, vars) {
+    const now = new Date();
+    if (vars.n != null) text = text.replace(/\{n\}/g, String(vars.n));
+    return text.replace(/\{date(?::([^}]+))?\}/g, (_, fmt) => formatDate(now, fmt || "YYYY-MM-DD"));
+  }
+  function usesCounter() {
+    return Editor.objects().some((o) => (PLACEHOLDER_FIELDS[o.type] || []).some((k) => /\{n\}/.test(o[k] || "")));
+  }
+  // Copies of the objects with the placeholders filled in; the design itself is not changed.
+  function substitutedObjects(vars) {
+    return Editor.objects().map((orig) => {
+      const o = JSON.parse(JSON.stringify(orig));
+      let filled = false;
+      (PLACEHOLDER_FIELDS[o.type] || []).forEach((k) => {
+        const v = fillIn(o[k] || "", vars);
+        if (v !== (o[k] || "")) { o[k] = v; filled = true; }
+      });
+      return filled ? Objects.constrain(o) : o;      // a code may need another size for the new content
+    });
+  }
+  function renderWithSubstitutions(vars) {
+    return Render.renderBitmap(substitutedObjects(vars), { sources: Editor.sources });
+  }
+  function exportCanvas() {
+    const c = ImageProc.newCanvas(Geo.PAPER_W, Geo.PAPER_H);
+    return Render.renderPaper(c, substitutedObjects({}), { sources: Editor.sources });
   }
 
   /* ---------- date insertion ---------- */
@@ -322,11 +353,13 @@ const Designer = (function () {
   function formatDate(d, fmt) {
     const y = d.getFullYear(), mo = d.getMonth(), dd = String(d.getDate()).padStart(2,"0");
     const mm = String(mo + 1).padStart(2,"0");
-    return fmt.replace("YYYY", y).replace("MM", mm).replace("DD", dd).replace("MMM", MONTHS[mo]);
+    return fmt.replace(/YYYY|MMM|MM|DD/g, (t) => ({ YYYY: y, MMM: MONTHS[mo], MM: mm, DD: dd })[t]);
   }
   function wireDateInsert() {
     $("dzDateSelect").addEventListener("change", () => {
       const fmt = $("dzDateSelect").value;
+      if (!fmt) return;
+      $("dzDateSelect").value = "";                  // so the same format can be chosen again
       const sel = Editor.selected();
       const dateStr = formatDate(new Date(), fmt);
       if (sel && sel.type === "text") {
@@ -395,7 +428,7 @@ const Designer = (function () {
       const btn = document.createElement("button");
       btn.type = "button"; btn.textContent = tpl.name;
       btn.addEventListener("click", () => {
-        if (Editor.state.dirty && !confirm("Discard unsaved changes?")) return;
+        if (!mayDiscard()) return;
         tpl.build();
         say("Template loaded.");
       });
@@ -407,20 +440,18 @@ const Designer = (function () {
   function wireSaveConfirm() {
     const btn = $("dzSave");
     const original = btn.textContent;
-    Editor.on("meta", () => {
-      if (!Editor.state.dirty) {
-        btn.textContent = "✓ Saved";
-        btn.classList.add("dz-saved");
-        clearTimeout(btn._saveTimer);
-        btn._saveTimer = setTimeout(() => {
-          btn.textContent = original;
-          btn.classList.remove("dz-saved");
-        }, 2000);
-      }
-    });
+    const showSaved = () => {
+      btn.textContent = "✓ Saved";
+      btn.classList.add("dz-saved");
+      clearTimeout(btn._saveTimer);
+      btn._saveTimer = setTimeout(() => {
+        btn.textContent = original;
+        btn.classList.remove("dz-saved");
+      }, 2000);
+    };
     btn.addEventListener("click", () => {
       const r = Store.saveDesign(Editor.serialize());
-      if (r.ok) { Editor.markSaved(r.id); renderDesignList(); }
+      if (r.ok) { Editor.markSaved(r.id); showSaved(); renderDesignList(); }
       else say(r.error, true);
     });
   }
@@ -450,6 +481,11 @@ const Designer = (function () {
     renderLogoList();
     renderDesignList();
     updateHistory();
+
+    // Web fonts arrive late: measure and draw again, or the label keeps the fallback font's layout.
+    if (document.fonts) document.fonts.addEventListener("loadingdone", (e) => {
+      if (e.fontfaces.length) { Objects.clearTextCache(); Editor.refresh(); }
+    });
 
     Editor.on("change", updateEmptyHint);
     updateEmptyHint();

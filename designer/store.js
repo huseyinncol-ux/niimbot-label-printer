@@ -24,11 +24,11 @@ const Store = (function () {
   function designs() { return read(K_DESIGNS).sort((a, b) => b.updated - a.updated); }
   function getDesign(id) { return read(K_DESIGNS).find((d) => d.id === id) || null; }
 
-  // doc: { id?, name, objects, assets }  ->  { ok, id } or { ok:false, error }
+  // doc: { id?, name, orientation, objects, assets }  ->  { ok, id } or { ok:false, error }
   function saveDesign(doc) {
     const all = read(K_DESIGNS);
     const now = Date.now();
-    const rec = { id: doc.id || uid("d"), name: doc.name || "Untitled label", updated: now, objects: doc.objects, assets: doc.assets || {} };
+    const rec = { id: doc.id || uid("d"), name: doc.name || "Untitled label", updated: now, orientation: doc.orientation, objects: doc.objects, assets: doc.assets || {} };
     const i = all.findIndex((d) => d.id === rec.id);
     if (i >= 0) { rec.created = all[i].created; all[i] = rec; } else { rec.created = now; all.push(rec); }
     const r = write(K_DESIGNS, all);

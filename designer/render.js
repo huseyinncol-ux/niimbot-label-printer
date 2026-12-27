@@ -47,6 +47,8 @@ const Render = (function () {
       const b = Objects.box(o);
       const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
       ctx.save();
+      // On its side, an odd width/height difference lands on half dots and blurs bars and lines.
+      if (rot % 180 === 90 && Math.round(b.w - b.h) % 2) ctx.translate(0.5, 0.5);
       ctx.translate(cx, cy);
       ctx.rotate(rot * Math.PI / 180);
       ctx.translate(-cx, -cy);
@@ -149,16 +151,12 @@ const Render = (function () {
     const ctx = bmp.getContext("2d", { willReadFrequently: true });
 
     if (Geo.getOrientation() === "portrait") {
-      // Portrait paper is 240×400. Rotate 90° CW → 400×240, crop HEAD_X cols → 384×240.
-      const PH = Geo.PAPER_H;  // 400
-      ctx.save();
-      ctx.translate(PH, 0);
+      // Rotate 90° CW and crop in one step. Going through a 384-wide canvas first would
+      // lose the last HEAD_X columns, i.e. the top millimetre of the label.
+      ctx.translate(Geo.PAPER_H - Geo.HEAD_X, 0);
       ctx.rotate(Math.PI / 2);
       ctx.drawImage(paper, 0, 0);
-      ctx.restore();
-      const cropped = ImageProc.newCanvas(Geo.BITMAP_W, Geo.BITMAP_H);
-      cropped.getContext("2d").drawImage(bmp, Geo.HEAD_X, 0, Geo.BITMAP_W, Geo.BITMAP_H, 0, 0, Geo.BITMAP_W, Geo.BITMAP_H);
-      return cropped;
+      return bmp;
     }
     // Landscape: standard crop.
     ctx.drawImage(paper, Geo.HEAD_X, 0, Geo.BITMAP_W, Geo.BITMAP_H, 0, 0, Geo.BITMAP_W, Geo.BITMAP_H);

@@ -21,7 +21,7 @@ Needs **Google Chrome** (Mac, Windows, Linux, ChromeOS, Android). Safari and iPh
 - Images and logos converted to black and white (threshold, Floyd–Steinberg, Atkinson, ordered dots)
 - Borders (solid, dashed, dotted, rounded) and divider lines
 - Snap guides, undo/redo, layers
-- Batch printing with a counter `{n}` and dates `{date:YYYY-MM-DD}`
+- Batch printing with a counter `{n}`; dates `{date}` or `{date:DD MMM YYYY}` are filled in when printing (both work in text, QR codes and barcodes)
 - Templates, saved designs, logo library, export as PNG / PDF
 
 Everything is stored in your own browser. Nothing is uploaded anywhere.
@@ -72,6 +72,7 @@ shell.js     printer bar, mode switch, shared print routine
 basic.js     Basic mode
 label.js, printer.js   Basic rendering and B1 settings
 designer/    Designer mode modules (editor, renderer, QR, barcode, icons, ...)
+tests/       browser tests: open http://localhost:8080/tests/
 vendor/      third-party libraries (unmodified) and licences
 ```
 
