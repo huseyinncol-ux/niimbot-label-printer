@@ -275,6 +275,24 @@
     equal(Store.designs().find((d) => d.id === "d1").objects.length, 1);
     equal(Store.designs().map((d) => d.name).sort(), ["Jam", "Jam (from backup)"]);
   }));
+  await test("a saved design can be renamed from the list", () => withStorage(() => {
+    const realPrompt = window.prompt, first = () => Store.designs()[0];
+    const rename = (answer) => {
+      window.prompt = () => answer; Designer.onShow();
+      [...document.querySelectorAll("#dzDesignList button")].find((b) => b.textContent === "Rename").click();
+    };
+    try {
+      real.save(sample()); const before = first();
+      Editor.newDoc(); rename("Honey");                    // another label is open: it keeps its name
+      equal(first(), Object.assign({}, before, { name: "Honey" })); equal(Editor.state.designName, "Untitled label");
+      equal($("dzDesignList").querySelector("span").textContent, "Honey");
+      Editor.loadDoc(first()); rename("  Tea  ");
+      equal([first().name, Editor.state.designName, $("dzName").value, Editor.hasUnsavedChanges()], ["Tea", "Tea", "Tea", false]);
+      Editor.add(Objects.create("text")); rename("x".repeat(80));
+      equal([first().name.length, Editor.hasUnsavedChanges(), first().objects.length], [60, true, before.objects.length]);
+      [null, "", "   "].forEach((a) => { rename(a); equal(first().name.length, 60); });
+    } finally { window.prompt = realPrompt; }
+  }));
   await test("restore refuses other files, damaged items and a full storage", () => withStorage((box) => {
     [null, [], {}, { app: "x", version: 1, designs: [], logos: [] }].forEach((d) => equal(Store.importAll(d).ok, false));
     real.save(sample()); const file = copy(Store.exportAll()), good = file.designs[0];

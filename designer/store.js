@@ -34,6 +34,13 @@ const Store = (function () {
     return r.ok ? { ok: true, id: rec.id } : r;
   }
   function removeDesign(id) { return write(K_DESIGNS, read(K_DESIGNS).filter((d) => d.id !== id)); }
+  // Keeps the date: it tells when the label itself was last saved, and orders the list.
+  function renameDesign(id, name) {
+    const all = read(K_DESIGNS), d = all.find((x) => x.id === id);
+    if (!d) return { ok: false, error: T("Design not found.") };
+    d.name = name;
+    return write(K_DESIGNS, all);
+  }
   function duplicateDesign(id) {
     const all = read(K_DESIGNS), d = all.find((x) => x.id === id);
     if (!d) return { ok: false, error: T("Design not found.") };
@@ -120,5 +127,5 @@ const Store = (function () {
     return r.ok ? { ok: true, designs: addedDesigns, logos: addedLogos, skipped } : r;
   }
 
-  return { exportAll, importAll, validContent, designs, saveDesign, removeDesign, duplicateDesign, logos, addLogo, removeLogo };
+  return { exportAll, importAll, validContent, designs, saveDesign, removeDesign, renameDesign, duplicateDesign, logos, addLogo, removeLogo };
 })();

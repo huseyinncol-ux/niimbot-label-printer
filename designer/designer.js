@@ -131,6 +131,15 @@ const Designer = (function () {
   }
 
   /* ---------- saved designs ---------- */
+  function renameDesign(d) {
+    const name = (prompt(T("New name for \"%1\":", d.name), d.name) || "").trim().slice(0, $("dzName").maxLength);
+    if (!name || name === d.name) return;                  // cancelled, empty or the same
+    const r = Store.renameDesign(d.id, name);
+    if (!r.ok) { say(r.error, true); return; }
+    // If it is the open label, saving it later must not bring the old name back.
+    if (Editor.state.designId === d.id) { Editor.state.designName = name; updateMeta(); }
+    renderDesignList(); say(T("Design renamed."));
+  }
   function renderDesignList() {
     const list = $("dzDesignList"); if (!list) return; list.innerHTML = "";
     const all = Store.designs();
@@ -144,6 +153,8 @@ const Designer = (function () {
       const actions = document.createElement("div"); actions.className = "dz-design-actions";
       const open = document.createElement("button"); open.type = "button"; open.textContent = T("Open");
       open.addEventListener("click", () => { if (!mayDiscard()) return; Editor.loadDoc(d); $("dzName").value = d.name; say(T("Design loaded.")); renderDesignList(); });
+      const ren = document.createElement("button"); ren.type = "button"; ren.textContent = T("Rename");
+      ren.addEventListener("click", () => renameDesign(d));
       const dup = document.createElement("button"); dup.type = "button"; dup.textContent = T("Duplicate");
       dup.addEventListener("click", () => { const r = Store.duplicateDesign(d.id); if (r.ok) renderDesignList(); else say(r.error, true); });
       const del = document.createElement("button"); del.type = "button"; del.textContent = T("Delete");
@@ -151,7 +162,7 @@ const Designer = (function () {
         if (!confirm(T("Delete \"%1\"?", d.name))) return;
         const r = Store.removeDesign(d.id); if (r.ok) renderDesignList(); else say(r.error, true);
       });
-      actions.appendChild(open); actions.appendChild(dup); actions.appendChild(del);
+      actions.appendChild(open); actions.appendChild(ren); actions.appendChild(dup); actions.appendChild(del);
       item.appendChild(info); item.appendChild(actions); list.appendChild(item);
     });
   }
